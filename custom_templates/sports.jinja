@@ -4,7 +4,7 @@
     score stays up for the evening. -#}
 {%- macro game_soon(entity) -%}
   {%- set s = states(entity) -%}
-  {%- set d = as_datetime(state_attr(entity, 'date')) -%}
+  {%- set d = as_datetime(state_attr(entity, 'date'), none) -%}
   {{- (s == 'IN'
        or (d is not none and (
          (s == 'PRE' and d - now() < timedelta(hours=24))
@@ -31,7 +31,7 @@
 {%- macro game_row(entity) -%}
   {%- set s = states(entity) -%}
   {%- set a = states[entity].attributes if states[entity] is not none else {} -%}
-  {%- set d = as_datetime(a.get('date')) -%}
+  {%- set d = as_datetime(a.get('date'), none) -%}
   {%- set d = d | as_local if d is not none else none -%}
   {%- set away = a.get('team_homeaway') == 'away' -%}
   {%- if s == 'PRE' -%}
