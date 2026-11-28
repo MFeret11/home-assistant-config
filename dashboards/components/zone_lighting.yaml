@@ -25,7 +25,7 @@ cards:
       - type: custom:mushroom-template-card
         primary: Lighting
         secondary: >-
-          {% if is_state('input_select.basement_lighting_mode', 'Social Mode') %}Social{% set label = state_attr('sensor.basement_palette', 'label') %}{{ ' • ' ~ label if label else '' }}{% else %}Daily Driver{% endif %} • {{ 'Lights on' if is_state('binary_sensor.basement_lights_active', 'on') else 'Lights off' }}
+          {% if is_state('input_select.basement_lighting_mode', 'Social Mode') %}Social{% set label = state_attr('sensor.basement_palette', 'label') %}{{ ' • ' ~ label if label else '' }}{% else %}Daily Driver{% endif %}
         icon: mdi:lightbulb-multiple
         icon_color: amber
         layout: horizontal
