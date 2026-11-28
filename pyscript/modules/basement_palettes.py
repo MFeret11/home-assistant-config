@@ -163,6 +163,13 @@ PALETTES = {
         "pattern": [hs(330, 35, 55), hs(270, 35, 55), hs(150, 35, 55), hs(55, 40, 55)],
         "stairs": stair_hs(270, 35),
     },
+    # "Darkness cannot drive out darkness; only light can do that." Warm lights
+    # spread through a deep blue room, and the stairs lit warm white.
+    "mlk_day": {
+        "name": "MLK Day", "group": GROUP_HOLIDAYS, "icon": "mdi:microphone-variant",
+        "pattern": [hs(230, 95, 40), hs(230, 95, 40), white(2700, 15)],
+        "stairs": stair_white(2700),
+    },
     # Pan-African red, gold and green.
     "black_history_month": {
         "name": "Black History Month", "group": GROUP_HOLIDAYS, "icon": "mdi:book-open-page-variant",
