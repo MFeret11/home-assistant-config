@@ -51,7 +51,7 @@ views:
                     ha-card:active { transform: scale(0.95); }
           - type: custom:mushroom-light-card
             entity: light.zigbee_bedroom_lights
-            name: Bedroom (Both Lamps)
+            name: Both lamps
             icon: mdi:bed-double-outline
             show_brightness_control: true
             show_color_control: false
@@ -71,7 +71,7 @@ views:
           - type: horizontal-stack
             cards:
               - type: custom:mushroom-template-card
-                primary: Wind Down
+                primary: Dim
                 secondary: 5% Warm
                 icon: mdi:weather-night
                 icon_color: amber
@@ -151,43 +151,42 @@ views:
                   class: glass-tile tall
                   style: |
                     ha-card { --tile-rgb: 244, 67, 54; --tile-on: 0.3; }
-          - type: horizontal-stack
-            cards:
-              - type: custom:mushroom-light-card
-                entity: light.bedroom_lamp_1
-                name: Reading Light
-                icon: mdi:lamp
-                show_brightness_control: true
-                show_color_temp_control: false
-                collapsible_controls: false
-                layout: vertical
-                tap_action:
-                  action: toggle
-                  haptic: light
-                hold_action:
-                  action: more-info
-                  haptic: medium
-                card_mod:
-                  style: |
-                    ha-card {
-                      padding: 12px 8px !important;
-                    }
-              - type: custom:mushroom-light-card
-                entity: light.bedroom_light_2
-                name: Bedside Light
-                icon: mdi:lamp
-                show_brightness_control: true
-                show_color_temp_control: false
-                collapsible_controls: false
-                layout: vertical
-                tap_action:
-                  action: toggle
-                  haptic: light
-                hold_action:
-                  action: more-info
-                  haptic: medium
-                card_mod:
-                  style: |
-                    ha-card {
-                      padding: 12px 8px !important;
-                    }
+          # Each lamp as a full-width row, like the Both lamps card.
+          - type: custom:mushroom-light-card
+            entity: light.bedroom_lamp_1
+            name: Reading Light
+            icon: mdi:lamp
+            show_brightness_control: true
+            show_color_temp_control: false
+            collapsible_controls: false
+            layout: horizontal
+            tap_action:
+              action: toggle
+              haptic: light
+            hold_action:
+              action: more-info
+              haptic: medium
+            card_mod:
+              style: |
+                ha-card {
+                  padding: 8px 12px !important;
+                }
+          - type: custom:mushroom-light-card
+            entity: light.bedroom_light_2
+            name: Bedside Light
+            icon: mdi:lamp
+            show_brightness_control: true
+            show_color_temp_control: false
+            collapsible_controls: false
+            layout: horizontal
+            tap_action:
+              action: toggle
+              haptic: light
+            hold_action:
+              action: more-info
+              haptic: medium
+            card_mod:
+              style: |
+                ha-card {
+                  padding: 8px 12px !important;
+                }

@@ -34,7 +34,7 @@
     {%- set first, last = wet[0], wet[-1] -%}
     {{ '☔ Rain likely' if peak >= 50 else '🌦️ Chance of rain' }} {{ first.t if first == last else first.t ~ '–' ~ last.t }} · up to {{ peak }}%
   {%- else -%}
-    ☀️ No rain expected {{ 'tonight' if late else 'today' }}
+    🌂 No rain expected {{ 'tonight' if late else 'today' }}
   {%- endif -%}
 {%- endmacro -%}
 
@@ -181,7 +181,7 @@
 <table>
 <tr>{% for d in daily %}<td>{{ 'Today' if loop.first and d.day == now().strftime('%a') else d.day }}</td>{% endfor %}</tr>
 <tr>{% for d in daily %}<td><ha-icon icon="{{ wx_icon(d.cond, d.rain) }}"></ha-icon></td>{% endfor %}</tr>
-<tr>{% for d in daily %}<td><b>{{ d.hi }}°</b> {{ d.lo if d.lo is not none else '' }}{{ '°' if d.lo is not none else '' }}</td>{% endfor %}</tr>
+<tr>{% for d in daily %}<td><b>{{ d.hi }}°</b>{% if d.lo is not none %}<br><small>{{ d.lo }}°</small>{% endif %}</td>{% endfor %}</tr>
 </table>
 {% endif %}
 {%- endmacro -%}

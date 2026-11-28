@@ -13,13 +13,12 @@ views:
         cards:
           - type: custom:mushroom-title-card
             title: "{{ now().strftime('%-I:%M %p') }}"
-            # Date, then the outdoor temp and what to wear (sensor.commute_weather).
+            # Date, then the outdoor temp from the same weather entity as the
+            # forecast card below, so the two match. What to wear is in that card.
             subtitle: >-
-              {%- set t = state_attr('sensor.commute_weather', 'current_temp_f') -%}
-              {%- set w = states('sensor.commute_weather') -%}
+              {%- set t = state_attr('weather.whole_house_national_weather_service_kphl', 'temperature') -%}
               {{ now().strftime('%A, %B %-d') }}
-              {%- if t is number %} · {{ t }}°{% endif %}
-              {%- if w not in ['unknown', 'unavailable', ''] %} · {{ w }}{% endif %}
+              {%- if t is number %} · {{ t | round(0) | int }}°{% endif %}
             alignment: center
             card_mod:
               style: |
@@ -77,6 +76,7 @@ views:
           - !include components/shared/attention.yaml
 
           # --- QUICK ACTION COMMAND BAR ---
+          # Short tiles (icon beside the label), like Around the house.
           - type: horizontal-stack
             cards:
               - type: custom:mushroom-template-card
@@ -86,13 +86,13 @@ views:
                 icon_color: >-
                   {% set s = states('vacuum.vaculina') %}
                   {{ 'red' if s == 'error' else 'blue' if s in ['cleaning', 'returning'] else 'grey' }}
-                layout: vertical
+                layout: horizontal
                 tap_action:
                   action: navigate
                   navigation_path: '#vaculina'
                   haptic: medium
                 card_mod:
-                  class: glass-tile tall
+                  class: glass-tile row
                   style: |
                     ha-card {
                       --tile-rgb: 33, 150, 243;
@@ -106,13 +106,13 @@ views:
                 icon: mdi:party-popper
                 icon_color: >-
                   {{ 'purple' if is_state('input_select.basement_lighting_mode', 'Social Mode') else 'grey' }}
-                layout: vertical
+                layout: horizontal
                 tap_action:
                   action: perform-action
                   perform_action: pyscript.toggle_lighting_mode
                   haptic: light
                 card_mod:
-                  class: glass-tile tall
+                  class: glass-tile row
                   style: |
                     ha-card {
                       --tile-rgb: 156, 39, 176;
@@ -130,13 +130,13 @@ views:
                   secondary: Basement
                   icon: mdi:lightbulb-multiple-off
                   icon_color: red
-                  layout: vertical
+                  layout: horizontal
                   tap_action:
                     action: perform-action
                     perform_action: pyscript.basement_all_off
                     haptic: medium
                   card_mod:
-                    class: glass-tile tall
+                    class: glass-tile row
                     style: |
                       ha-card {
                         --tile-rgb: 244, 67, 54;
@@ -259,6 +259,9 @@ views:
             icon: mdi:calendar-clock
             icon_color: orange
             layout: horizontal
+            # Full width, so it doesn't leave an empty slot beside it.
+            grid_options:
+              columns: full
             tap_action:
               action: navigate
               navigation_path: /calendar
@@ -404,6 +407,9 @@ views:
               {{ 'blue' if state_attr('sensor.septa_commute', 'rider_on_train')
                  else ('green' if is_state('sensor.partner_location', 'home') else 'amber') }}
             layout: horizontal
+            # Full width, so it doesn't leave an empty slot beside it.
+            grid_options:
+              columns: full
             tap_action:
               action: navigate
               navigation_path: '#where'

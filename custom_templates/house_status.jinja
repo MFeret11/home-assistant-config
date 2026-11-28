@@ -109,7 +109,7 @@
     Returns {message, when} where `when` is ready to display. -#}
 {%- macro next_calendar_event() -%}
   {%- set cals = ['calendar.matt', 'calendar.partner', 'calendar.family', 'calendar.birthdays'] -%}
-  {%- set ns = namespace(ts=none, msg='No upcoming events', all_day=true) -%}
+  {%- set ns = namespace(ts=none, msg='No upcoming events', all_day=true, day='') -%}
   {%- for c in cals -%}
     {%- set st = state_attr(c, 'start_time') -%}
     {%- if st -%}
@@ -121,7 +121,16 @@
       {%- endif -%}
     {%- endif -%}
   {%- endfor -%}
-  {%- set when = ns.ts | timestamp_custom('%a %b %-d' ~ ('' if ns.all_day else ' • %-I:%M %p')) if ns.ts is not none else '' -%}
+  {#- Today / Tomorrow instead of the date when it's that close. -#}
+  {%- set ns.day = '' -%}
+  {%- if ns.ts is not none -%}
+    {%- set d = ns.ts | timestamp_custom('%Y-%m-%d') -%}
+    {%- if d == now().strftime('%Y-%m-%d') -%}{%- set ns.day = 'Today' -%}
+    {%- elif d == (now() + timedelta(days=1)).strftime('%Y-%m-%d') -%}{%- set ns.day = 'Tomorrow' -%}
+    {%- else -%}{%- set ns.day = ns.ts | timestamp_custom('%a %b %-d') -%}
+    {%- endif -%}
+  {%- endif -%}
+  {%- set when = ns.day ~ ('' if ns.all_day else ' • ' ~ ns.ts | timestamp_custom('%-I:%M %p')) if ns.ts is not none else '' -%}
   {{- {'message': ns.msg, 'when': when} | to_json -}}
 {%- endmacro -%}
 

@@ -29,6 +29,8 @@ card_mod:
       tr:first-child td { font-size: 16px; opacity: 0.7; }
       td ha-icon { --mdc-icon-size: 34px; }
       tr:last-child td { font-size: 24px; }
+      /* 5-day strip: each day's low sits under its high, smaller and dimmer. */
+      td small { font-size: 0.75em; opacity: 0.6; }
       # Weather advice chips (kitchen.jinja weather_advice()).
       .chip { display: inline-flex; align-items: center; gap: 8px; margin: 2px 4px; padding: 6px 14px; border-radius: 999px; background: rgba(120, 190, 255, 0.14); color: #a9d4ff; font-size: 19px; font-weight: 500; }
       .chip ha-icon { --mdc-icon-size: 20px; }
