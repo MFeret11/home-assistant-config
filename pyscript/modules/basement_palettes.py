@@ -11,9 +11,11 @@
 # Lights team (see SPORTS THEMES below).
 #
 # Each palette has a name, a library group (moods or holidays) and an mdi icon.
-# A palette is one of two shapes:
+# A palette is one of three shapes:
 #   "zones":   four colors, one per ROOM_ZONES group (bar, then three lounge groups).
 #   "pattern": colors repeated bulb by bulb along ROOM_BULBS, e.g. red, green, red...
+#   "bulbs":   a color for each named bulb (room bulb -> settings), for a picture
+#              that needs particular bulbs, like the Kwanzaa candles.
 # Either shape has "stairs": one color for all three stair bulbs, or a list of
 # three, one per bulb in STAIR_BULBS order.
 #
@@ -101,6 +103,17 @@ GREEN = hs(120, 100, 80)
 WARM_WHITE = white(2700, 60)
 COOL_WHITE = white(5000, 70)
 BLUE = hs(235, 100, 80)
+GOLD = hs(45, 100, 75)
+# Pan-African green, a little deeper than Christmas green.
+PAN_GREEN = hs(135, 100, 75)
+# Low candlelight. Whites look far brighter than colors at the same percent,
+# so it's kept dim next to the 80% reds and greens.
+CANDLE = white(2200, 12)
+
+# Kwanzaa's kinara along the seven lounge bulbs: three red candles, the black
+# center candle (Umoja, unity; lit as a candle flame, since a black bulb is just
+# an off bulb), then three green. The bar glows like candlelight.
+KINARA = [RED, RED, RED, CANDLE, PAN_GREEN, PAN_GREEN, PAN_GREEN]
 
 PALETTES = {
     # --- Moods ---------------------------------------------------------------
@@ -149,6 +162,23 @@ PALETTES = {
         "name": "Easter", "group": GROUP_HOLIDAYS, "icon": "mdi:egg-easter",
         "pattern": [hs(330, 35, 55), hs(270, 35, 55), hs(150, 35, 55), hs(55, 40, 55)],
         "stairs": stair_hs(270, 35),
+    },
+    # Pan-African red, gold and green.
+    "black_history_month": {
+        "name": "Black History Month", "group": GROUP_HOLIDAYS, "icon": "mdi:book-open-page-variant",
+        "pattern": [RED, GOLD, PAN_GREEN],
+        "stairs": [stair_hs(0, 100), stair_hs(45, 100), stair_hs(135, 100)],
+    },
+    # The Juneteenth flag: blue over red, with the white star on the middle stair.
+    "juneteenth": {
+        "name": "Juneteenth", "group": GROUP_HOLIDAYS, "icon": "mdi:star-shooting",
+        "pattern": [BLUE, RED],
+        "stairs": [stair_hs(235, 100), stair_white(5000), stair_hs(0, 100)],
+    },
+    "kwanzaa": {
+        "name": "Kwanzaa", "group": GROUP_HOLIDAYS, "icon": "mdi:candelabra",
+        "bulbs": dict(list(zip(BAR_BULBS, [CANDLE, CANDLE])) + list(zip(ROOM_BULBS[2:], KINARA))),
+        "stairs": [stair_hs(0, 100), stair_white(2700), stair_hs(135, 100)],
     },
 }
 
