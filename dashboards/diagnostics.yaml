@@ -65,8 +65,11 @@ views:
                 card_mod:
                   class: glass-chip
                   style: "ha-card { --tile-rgb: 255, 152, 0; }"
-          # Executive Infrastructure KPI Bar
-          - type: horizontal-stack
+          # Infrastructure KPI tiles: 2x2 so labels and values fit on a phone
+          # (a horizontal-stack squeezed all four into one row and cut them off).
+          - type: grid
+            columns: 2
+            square: false
             cards:
               - type: custom:mushroom-template-card
                 primary: CPU
