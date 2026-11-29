@@ -158,7 +158,7 @@ REGISTERED_SERVICES = {
     "pyscript.weather_alert_dismiss",
     "pyscript.toggle_all_basement_lights", "pyscript.mood_reset_normal",
     "pyscript.select_palette",
-    "pyscript.effect_bar_toast", "pyscript.effect_eagles_chant",
+    "pyscript.effect_eagles_chant",
     "pyscript.select_theme_slot", "pyscript.edit_theme_slot", "pyscript.new_theme",
     "pyscript.save_theme", "pyscript.delete_theme", "pyscript.close_theme_editor",
     "pyscript.select_theme_tab", "pyscript.theme_page", "pyscript.clear_theme_search",

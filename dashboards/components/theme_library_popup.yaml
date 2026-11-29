@@ -3,7 +3,6 @@
 # pills with whatever matches the search box and filter, a page at a time, so this
 # file never lists themes: they come from pyscript/modules/basement_palettes.py and
 # from themes saved here (/config/basement_themes.json).
-# Above the library: the Moments row (Toast).
 # Hold a theme to edit it: the editor replaces the library until Save or Cancel.
 type: custom:bubble-card
 card_type: pop-up
@@ -30,30 +29,6 @@ cards:
     card:
       type: vertical-stack
       cards:
-        # Moments: one-tap flashes over whatever theme is on (Toast puts the bar
-        # and stairs back after).
-        - type: grid
-          square: false
-          columns: 1
-          card_mod:
-            style: |
-              :host {
-                margin: 0 0 8px 0 !important;
-                display: block !important;
-              }
-              #root { gap: 4px !important; }
-          cards:
-            - type: custom:decluttering-card
-              template: effect_pill
-              variables:
-                - name: Toast
-                - icon: mdi:glass-flute
-                - color: amber
-                - action: pyscript.effect_bar_toast
-                - idle_bg: "rgba(245, 158, 11, 0.15)"
-                - idle_border: "rgba(245, 158, 11, 0.5)"
-                - text_color: "#fbbf24"
-
         - type: entities
           entities:
             - entity: input_text.basement_theme_search

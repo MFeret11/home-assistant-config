@@ -78,7 +78,6 @@ from basement_palettes import (
     MY_THEME_ICON,
     ROOM_ZONES,
     ROOM_BULBS,
-    BAR_BULBS,
     STAIR_BULBS,
     room_plan,
     stair_plan,
@@ -133,7 +132,7 @@ EDITOR_GROUPS = [
 
 # Gap between bulb commands when painting, so the Zigbee mesh isn't flooded.
 PAINT_STEP_S = 0.25
-BULB_STEP_S = 0.15     # stair bulbs one by one, and the toast putting bulbs back
+BULB_STEP_S = 0.15     # between the stair bulbs when painting them one by one
 # Painting a theme takes a few seconds; a newer pick, a flash or all-off cancels it.
 PAINT_TASK = "basement_paint"
 
@@ -1550,29 +1549,6 @@ def mood_reset_normal():
         transition=2,
     )
     light.turn_off(entity_id=STAIRLIGHTS, transition=3)
-
-
-@service
-def effect_bar_toast():
-    """Flash the bar and stairs amber three times for a toast, then put them back the
-    way they were."""
-    task.unique(PAINT_TASK)
-    toast_amber = [255, 170, 0]
-    bar_targets = [ROOM_ZONES[0], STAIRLIGHTS]
-    before = _snapshot(BAR_BULBS + STAIR_BULBS)
-
-    for _ in range(3):
-        light.turn_on(entity_id=bar_targets, rgb_color=toast_amber, brightness_pct=100, transition=0)
-        task.sleep(0.40)
-        light.turn_on(entity_id=bar_targets, brightness_pct=10, transition=0)
-        task.sleep(0.30)
-
-    light.turn_on(entity_id=bar_targets, rgb_color=toast_amber, brightness_pct=100, transition=0)
-    task.sleep(0.8)
-
-    for bulb, settings in before.items():
-        _send_light(bulb, settings, 2)
-        task.sleep(BULB_STEP_S)
 
 
 @service

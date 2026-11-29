@@ -84,7 +84,6 @@ If the entity ID itself has to change (for example, a replaced device came back 
 - `pyscript.mood_reset_normal`: Resets room to normal Daily Driver lighting (header chip hold action, game over).
 - `pyscript.select_palette`: Paints a theme by id: a built-in from `pyscript/modules/basement_palettes.py` (`speakeasy`, `christmas`, `fourth_of_july`...), an edited copy of one, or one of ours (`my_1`...), from `/config/basement_themes.json`.
 - Theme library pop-up services (basement.py): `pyscript.select_theme_slot` (`slot`: paint that pill's theme), `pyscript.edit_theme_slot` (`slot`: paint it and open the editor), `pyscript.new_theme` (editor on the lights as they are), `pyscript.save_theme` (`as_new`: store every room and stair bulb as it is now), `pyscript.delete_theme` (delete one of ours, or reset an edited built-in), `pyscript.close_theme_editor`, `pyscript.select_theme_tab` (`all`, `moods`, `holidays`, `mine`), `pyscript.theme_page` (`step`: 1 or -1), `pyscript.clear_theme_search`.
-- `pyscript.effect_bar_toast`: "Toast" celebration effect (amber bar & stairs).
 - `pyscript.effect_eagles_chant`: Manual Eagles Kelly Green chant effect (see §4).
 - `pyscript.team_lights_celebrate`: Plays a celebration (`kind: big|small`) in the featured team's color.
 - `pyscript.theme_copy_start` / `theme_copy_tap` (`light`) / `theme_copy_stop`: the theme editor's Copy a color tool (`basement.py`); state in `pyscript.basement_theme_copy` (`off`, `pick`, `paint`; `source`, `source_name`, `settings`).

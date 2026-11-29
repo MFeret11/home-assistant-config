@@ -548,67 +548,6 @@ announcer_preset_button:
           margin-bottom: 2px !important;
         }
 
-# Lighting Effect Pill (Toast, Eagles): same shape as theme_slot_pill, fires a pyscript effect.
-# active_expr is a Jinja expression for when to highlight it; by default it never highlights.
-effect_pill:
-  default:
-    - active_expr: "false"
-    - active_bg: transparent
-    - active_border: transparent
-    - glow: transparent
-  card:
-    type: custom:mushroom-template-card
-    primary: "[[name]]"
-    icon: "[[icon]]"
-    icon_color: "[[color]]"
-    layout: horizontal
-    tap_action:
-      action: perform-action
-      perform_action: "[[action]]"
-      haptic: medium
-    card_mod:
-      style: |
-        ha-card {
-          height: 36px !important;
-          min-height: 36px !important;
-          padding: 0 8px !important;
-          --spacing: 0px !important;
-          --mush-spacing: 0px !important;
-          border-radius: 14px !important;
-          display: flex !important;
-          align-items: center !important;
-          justify-content: center !important;
-          {% set active = [[active_expr]] %}
-          background: {{ '[[active_bg]]' if active else '[[idle_bg]]' }} !important;
-          border: {{ '1.5px solid [[active_border]]' if active else '1px solid [[idle_border]]' }} !important;
-          box-shadow: {{ '0 0 14px [[glow]]' if active else 'none' }} !important;
-          transition: all 0.2s ease !important;
-        }
-        ha-card:active { transform: scale(0.94); }
-        ha-card .container {
-          padding: 0 !important;
-          margin: 0 !important;
-          width: 100% !important;
-          gap: 6px !important;
-          justify-content: center !important;
-          align-items: center !important;
-        }
-        ha-card mushroom-shape-icon {
-          --shape-size: 24px !important;
-          --icon-size: 16px !important;
-          margin: 0 !important;
-        }
-        ha-card mushroom-state-info {
-          flex: 0 1 auto !important;
-          min-width: 0 !important;
-          padding: 0 !important;
-        }
-        ha-card .primary {
-          font-size: 0.74rem !important;
-          font-weight: 700 !important;
-          color: [[text_color]] !important;
-        }
-
 # Spotify Playlist Preset (Hi-Fi Lounge jukebox grid)
 spotify_preset_button:
   card:

@@ -14,7 +14,7 @@ card_mod:
 cards:
   # Header row: "Lighting" with the mode and theme on the left, and on the right
   # the Themes chip, which opens the Themes pop-up (components/theme_library_popup.yaml):
-  # Toast and Eagles, then search, filter, pick, or edit and save themes.
+  # search, filter, pick, or edit and save themes.
   - type: horizontal-stack
     card_mod:
       style: |

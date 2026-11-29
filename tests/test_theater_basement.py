@@ -4174,22 +4174,6 @@ def test_save_theme_needs_lights_and_survives_write_failure():
     print("  ✓ [Themes] test_save_theme_needs_lights_and_survives_write_failure PASSED")
 
 
-def test_toast_puts_bar_back_as_it_was():
-    """With no palette (lights set by hand), the toast restores the bar and stairs."""
-    setup_clean_environment()
-    basement.CURRENT_PALETTE = "normal"
-    state.set("light.bar_light_1", "on", {"color_mode": "hs", "hs_color": [0, 100], "brightness": 255})
-    state.set("light.bar_light_2", "on", {"color_mode": "hs", "hs_color": [120, 100], "brightness": 255})
-    spy.clear()
-    basement.effect_bar_toast()
-    last = {}
-    for c in _light_calls():
-        last[c["kwargs"]["entity_id"] if isinstance(c["kwargs"]["entity_id"], str) else "group"] = c["kwargs"]
-    assert last["light.bar_light_1"]["hs_color"] == [0, 100], "FAIL: Bar bulb 1 left amber after toast!"
-    assert last["light.bar_light_2"]["hs_color"] == [120, 100], "FAIL: Bar bulb 2 left amber after toast!"
-    print("  ✓ [Palettes] test_toast_puts_bar_back_as_it_was PASSED")
-
-
 def test_every_palette_paints():
     """Every palette in the table produces commands and a dashboard swatch."""
     from basement_palettes import PALETTES, room_plan, stair_plan, swatch
@@ -4541,7 +4525,6 @@ if __name__ == "__main__":
         test_new_theme_saved_and_recalled,
         test_edit_builtin_then_reset_to_original,
         test_save_theme_needs_lights_and_survives_write_failure,
-        test_toast_puts_bar_back_as_it_was,
         test_every_palette_paints,
         test_sports_themes_built_from_team_lights,
         test_sports_theme_picks_team_and_flashes_without_tv,
