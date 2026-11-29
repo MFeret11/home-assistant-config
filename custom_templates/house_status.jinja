@@ -141,3 +141,41 @@
   {%- set m = mode if mode is not none else states('sensor.theater_mode') -%}
   {{- THEATER_MODE_NAMES.get(m, m | title) -}}
 {%- endmacro -%}
+
+{#- Problems with the Pi worth a tile on Home: CPU busy, running hot, memory
+    or disk nearly full, and the SSD's health report (packages/ssd_health.yaml).
+    The lines carry no numbers, so the sensor only changes when a problem
+    starts or ends. Returns a JSON list of display lines. -#}
+{%- macro pi_concerns() -%}
+  {%- set CPU_BUSY_PCT = 75 -%}
+  {%- set HOT_C = 75 -%}  {#- a Pi 4 starts slowing itself down at 80 °C -#}
+  {%- set MEMORY_FULL_PCT = 85 -%}
+  {%- set DISK_FULL_PCT = 85 -%}
+  {%- set SSD_LIFE_LOW_PCT = 20 -%}
+  {%- set temp = 'sensor.system_monitor_processor_temperature' -%}
+  {%- set hot = HOT_C if state_attr(temp, 'unit_of_measurement') == '°C' else HOT_C * 9 / 5 + 32 -%}
+  {%- set ns = namespace(l=[]) -%}
+  {%- if states('sensor.system_monitor_processor_use') | float(0) > CPU_BUSY_PCT -%}
+    {%- set ns.l = ns.l + ['CPU busy'] -%}
+  {%- endif -%}
+  {%- if states(temp) | float(0) > hot -%}
+    {%- set ns.l = ns.l + ['Running hot'] -%}
+  {%- endif -%}
+  {%- if states('sensor.system_monitor_memory_usage') | float(0) > MEMORY_FULL_PCT -%}
+    {%- set ns.l = ns.l + ['Memory nearly full'] -%}
+  {%- endif -%}
+  {%- if states('sensor.system_monitor_disk_usage') | float(0) > DISK_FULL_PCT -%}
+    {%- set ns.l = ns.l + ['Disk nearly full'] -%}
+  {%- endif -%}
+  {%- if is_state('binary_sensor.ssd_health_problem', 'on') -%}
+    {%- set ns.l = ns.l + ['SSD health problem'] -%}
+  {%- endif -%}
+  {%- if is_state('binary_sensor.ssd_health_report_stale', 'on') -%}
+    {%- set ns.l = ns.l + ['SSD health report missing'] -%}
+  {%- endif -%}
+  {%- set life = states('sensor.ssd_life_remaining') -%}
+  {%- if life | is_number and life | float < SSD_LIFE_LOW_PCT -%}
+    {%- set ns.l = ns.l + ['SSD wearing out'] -%}
+  {%- endif -%}
+  {{- ns.l | to_json -}}
+{%- endmacro -%}

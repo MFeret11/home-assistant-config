@@ -159,10 +159,11 @@
 **{{ rain_line(hourly) }}**
 
 {#- Now plus up to three upcoming key times: noon, heading home, evening
-    (8 AM next morning once it's late). -#}
+    (8 AM next morning once it's late). "Now" shows the measured temperature
+    (the headline's), not this hour's forecast, so the two match. -#}
 {%- set ns = namespace(cells=[]) -%}
 {%- if hourly -%}
-  {%- set ns.cells = [{'label': 'Now', 'h': hourly[0]}] -%}
+  {%- set ns.cells = [{'label': 'Now', 'h': hourly[0], 'temp': temp | round(0) | int if temp is number else hourly[0].temp}] -%}
   {%- for h in hourly[1:] if h.hour in [8, 12, 17, 20] and ns.cells | length < 4 -%}
     {%- set ns.cells = ns.cells + [{'label': 'Noon' if h.hour == 12 else h.t, 'h': h}] -%}
   {%- endfor -%}
@@ -171,7 +172,7 @@
 <table>
 <tr>{% for c in ns.cells %}<td>{{ c.label }}</td>{% endfor %}</tr>
 <tr>{% for c in ns.cells %}<td><ha-icon icon="{{ wx_icon(c.h.cond, c.h.rain, c.h.hour >= 18 or c.h.hour < 7) }}"></ha-icon></td>{% endfor %}</tr>
-<tr>{% for c in ns.cells %}<td><b>{{ c.h.temp }}°</b></td>{% endfor %}</tr>
+<tr>{% for c in ns.cells %}<td><b>{{ c.temp if c.temp is defined else c.h.temp }}°</b></td>{% endfor %}</tr>
 </table>
 {% endif %}
 {% if full and daily %}

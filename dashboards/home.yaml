@@ -11,63 +11,22 @@ views:
     sections:
       - type: grid
         cards:
+          # Date and outdoor temp (no clock: the phone already shows the time).
+          # The temp comes from the same weather entity as the forecast card
+          # below, so the two match. What to wear is in that card.
           - type: custom:mushroom-title-card
-            title: "{{ now().strftime('%-I:%M %p') }}"
-            # Date, then the outdoor temp from the same weather entity as the
-            # forecast card below, so the two match. What to wear is in that card.
-            subtitle: >-
+            title: >-
               {%- set t = state_attr('weather.whole_house_national_weather_service_kphl', 'temperature') -%}
               {{ now().strftime('%A, %B %-d') }}
               {%- if t is number %} · {{ t | round(0) | int }}°{% endif %}
             alignment: center
             card_mod:
               style: |
-                ha-card {
-                  padding-bottom: 2px !important;
-                }
                 .title {
-                  font-size: 2.4rem !important;
-                  font-weight: 700 !important;
-                  letter-spacing: -0.03em;
+                  font-size: 1.25rem !important;
+                  font-weight: 600 !important;
+                  opacity: 0.85;
                 }
-                .subtitle {
-                  font-size: 0.95rem !important;
-                  opacity: 0.75;
-                }
-          # High CPU alert. The whole row is conditional, so it leaves no gap
-          # when the Pi is fine.
-          - type: conditional
-            conditions:
-              - condition: numeric_state
-                entity: sensor.system_monitor_processor_use
-                above: 75
-            card:
-              type: custom:mushroom-chips-card
-              alignment: center
-              card_mod:
-                style: |
-                  ha-card {
-                    --chip-height: 44px;
-                    --chip-icon-size: 22px;
-                    --chip-spacing: 8px;
-                    margin-bottom: 6px !important;
-                  }
-              chips:
-                - type: template
-                  icon: mdi:cpu-64-bit
-                  icon_color: red
-                  content: "{{ states('sensor.system_monitor_processor_use') | round(0) }}% CPU"
-                  tap_action:
-                    action: navigate
-                    navigation_path: /dashboard-diagnostics
-                    haptic: light
-                  card_mod:
-                    style: |
-                      ha-card {
-                        background: rgba(244, 67, 54, 0.2) !important;
-                        border: 1px solid rgba(244, 67, 54, 0.5) !important;
-                      }
-
           # Weather Service watch/warning banner, shared with the kitchen tablet;
           # hidden when there's none.
           - !include components/shared/weather_alert.yaml
@@ -76,48 +35,45 @@ views:
           - !include components/shared/attention.yaml
 
           # --- QUICK ACTION COMMAND BAR ---
-          # Short tiles (icon beside the label), like Around the house.
+          # Only while there's something to act on (Social Mode on, basement
+          # lights on). The row's own visibility matches its tiles', so an
+          # empty row takes no space.
           - type: horizontal-stack
+            visibility:
+              - condition: or
+                conditions:
+                  - condition: state
+                    entity: input_select.basement_lighting_mode
+                    state: Social Mode
+                  - condition: state
+                    entity: binary_sensor.basement_lights_active
+                    state: "on"
             cards:
-              - type: custom:mushroom-template-card
-                primary: Vacuum
-                secondary: "{{ states('vacuum.vaculina') | title }}"
-                icon: mdi:robot-vacuum
-                icon_color: >-
-                  {% set s = states('vacuum.vaculina') %}
-                  {{ 'red' if s == 'error' else 'blue' if s in ['cleaning', 'returning'] else 'grey' }}
-                layout: horizontal
-                tap_action:
-                  action: navigate
-                  navigation_path: '#vaculina'
-                  haptic: medium
-                card_mod:
-                  class: glass-tile row
-                  style: |
-                    ha-card {
-                      --tile-rgb: 33, 150, 243;
-                      --tile-on: {{ 1 if states('vacuum.vaculina') in ['cleaning', 'returning'] else 0 }};
-                    }
-
-              - type: custom:mushroom-template-card
-                primary: Social
-                secondary: >-
-                  {{ 'On' if is_state('input_select.basement_lighting_mode', 'Social Mode') else 'Off' }}
-                icon: mdi:party-popper
-                icon_color: >-
-                  {{ 'purple' if is_state('input_select.basement_lighting_mode', 'Social Mode') else 'grey' }}
-                layout: horizontal
-                tap_action:
-                  action: perform-action
-                  perform_action: pyscript.toggle_lighting_mode
-                  haptic: light
-                card_mod:
-                  class: glass-tile row
-                  style: |
-                    ha-card {
-                      --tile-rgb: 156, 39, 176;
-                      --tile-on: {{ 1 if is_state('input_select.basement_lighting_mode', 'Social Mode') else 0 }};
-                    }
+              # Only while Social Mode is on; a tap turns it off. It's
+              # switched on from the basement dashboard.
+              - type: conditional
+                conditions:
+                  - condition: state
+                    entity: input_select.basement_lighting_mode
+                    state: Social Mode
+                card:
+                  type: custom:mushroom-template-card
+                  primary: Social
+                  secondary: "On · tap to end"
+                  icon: mdi:party-popper
+                  icon_color: purple
+                  layout: horizontal
+                  tap_action:
+                    action: perform-action
+                    perform_action: pyscript.toggle_lighting_mode
+                    haptic: light
+                  card_mod:
+                    class: glass-tile row
+                    style: |
+                      ha-card {
+                        --tile-rgb: 156, 39, 176;
+                        --tile-on: 1;
+                      }
 
               - type: conditional
                 conditions:
@@ -154,6 +110,22 @@ views:
           - type: heading
             heading: Live Activity
             icon: mdi:radar
+            # "All quiet" beside the heading while nothing is running and
+            # nothing needs doing (binary_sensor.house_quiet,
+            # packages/house_status.yaml).
+            badges:
+              - type: entity
+                entity: binary_sensor.house_quiet
+                name: All quiet
+                state_content: name
+                icon: mdi:shield-check
+                color: green
+                tap_action:
+                  action: none
+                visibility:
+                  - condition: state
+                    entity: binary_sensor.house_quiet
+                    state: "on"
 
           # Trains home, only while one of us is in Center City.
           - type: conditional
@@ -230,34 +202,14 @@ views:
                     margin-bottom: 6px !important;
                   }
 
-          # 4. All quiet: nothing running and nothing needs doing
-          # (binary_sensor.house_quiet, packages/house_status.yaml).
-          - type: conditional
-            conditions:
-              - condition: state
-                entity: binary_sensor.house_quiet
-                state: "on"
-            card:
-              type: custom:mushroom-template-card
-              primary: All quiet
-              secondary: Nothing running right now
-              icon: mdi:shield-check
-              icon_color: green
-              layout: horizontal
-              card_mod:
-                style: |
-                  ha-card {
-                    background: rgba(255, 255, 255, 0.02) !important;
-                    border: 1px solid rgba(255, 255, 255, 0.05) !important;
-                    opacity: 0.85;
-                  }
-
-          # 5. Next Calendar Event
+          # 4. Next Calendar Event
           - type: custom:mushroom-template-card
             primary: "{{ states('sensor.next_calendar_event') }}"
             secondary: "{{ state_attr('sensor.next_calendar_event', 'when') or '' }}"
             icon: mdi:calendar-clock
-            icon_color: orange
+            # Orange only when it's today.
+            icon_color: >-
+              {{ 'orange' if state_attr('sensor.next_calendar_event', 'when') is match('Today') else 'grey' }}
             layout: horizontal
             # Full width, so it doesn't leave an empty slot beside it.
             grid_options:
@@ -279,68 +231,79 @@ views:
           - type: heading
             heading: Around the house
             icon: mdi:compass-outline
+          # The row's own visibility matches its tiles', so it takes no space
+          # when both are hidden.
           - type: horizontal-stack
+            visibility:
+              - condition: or
+                conditions:
+                  - condition: and
+                    conditions:
+                      - condition: state
+                        entity: binary_sensor.basement_lights_active
+                        state: "on"
+                      - condition: state
+                        entity: binary_sensor.theater_in_use
+                        state: "off"
+                  - condition: state
+                    entity: light.zigbee_bedroom_lights
+                    state: "on"
             cards:
-              # BASEMENT AREA CARD (THEATER-AWARE)
-              - type: custom:mushroom-template-card
-                primary: Basement
-                secondary: >-
-                  {% if is_state('binary_sensor.theater_in_use', 'on') %}
-                    {%- from 'house_status.jinja' import theater_mode_name %}
-                    Theater · {{ theater_mode_name() }}
-                  {% elif is_state('binary_sensor.basement_lights_active', 'on') %}
-                    Lights on
-                  {% else %}
-                    Lights off
-                  {% endif %}
-                icon: >-
-                  {% if is_state('binary_sensor.theater_in_use', 'on') %}
-                    mdi:theater
-                  {% else %}
-                    mdi:home-floor-b
-                  {% endif %}
-                icon_color: >-
-                  {% if is_state('binary_sensor.theater_in_use', 'on') %}
-                    blue
-                  {% elif is_state('binary_sensor.basement_lights_active', 'on') %}
-                    amber
-                  {% else %}
-                    grey
-                  {% endif %}
-                layout: horizontal
-                tap_action:
-                  action: navigate
-                  navigation_path: /basement-yaml/basement
-                  haptic: light
-                card_mod:
-                  class: glass-tile row
-                  style: |
-                    {% set theater = is_state('binary_sensor.theater_in_use', 'on') %}
-                    {% set lights = is_state('binary_sensor.basement_lights_active', 'on') %}
-                    ha-card {
-                      --tile-rgb: {{ '33, 150, 243' if theater else '255, 193, 7' }};
-                      --tile-on: {{ 0.7 if theater else (0.4 if lights else 0) }};
-                    }
+              # Basement and Bedroom show only while their lights are on (both
+              # dashboards are in the sidebar the rest of the time).
+              # Basement: lights on and the theater not in use (while it is,
+              # the theater card in Live Activity shows it instead).
+              - type: conditional
+                conditions:
+                  - condition: state
+                    entity: binary_sensor.basement_lights_active
+                    state: "on"
+                  - condition: state
+                    entity: binary_sensor.theater_in_use
+                    state: "off"
+                card:
+                  type: custom:mushroom-template-card
+                  primary: Basement
+                  secondary: Lights on
+                  icon: mdi:home-floor-b
+                  icon_color: amber
+                  layout: horizontal
+                  tap_action:
+                    action: navigate
+                    navigation_path: /basement-yaml/basement
+                    haptic: light
+                  card_mod:
+                    class: glass-tile row
+                    style: |
+                      ha-card {
+                        --tile-rgb: 255, 193, 7;
+                        --tile-on: 0.4;
+                      }
 
-              - type: custom:mushroom-template-card
-                primary: Bedroom
-                secondary: >-
-                  {{ states('light.zigbee_bedroom_lights') | default('Off', true) | title }}
-                icon: mdi:bed
-                icon_color: >-
-                  {{ 'amber' if is_state('light.zigbee_bedroom_lights', 'on') else 'grey' }}
-                layout: horizontal
-                tap_action:
-                  action: navigate
-                  navigation_path: /dashboard-bedroom/bedroom
-                  haptic: light
-                card_mod:
-                  class: glass-tile row
-                  style: |
-                    ha-card {
-                      --tile-rgb: 255, 193, 7;
-                      --tile-on: {{ 0.4 if is_state('light.zigbee_bedroom_lights', 'on') else 0 }};
-                    }
+              # Bedroom: lights on.
+              - type: conditional
+                conditions:
+                  - condition: state
+                    entity: light.zigbee_bedroom_lights
+                    state: "on"
+                card:
+                  type: custom:mushroom-template-card
+                  primary: Bedroom
+                  secondary: Lights on
+                  icon: mdi:bed
+                  icon_color: amber
+                  layout: horizontal
+                  tap_action:
+                    action: navigate
+                    navigation_path: /dashboard-bedroom/bedroom
+                    haptic: light
+                  card_mod:
+                    class: glass-tile row
+                    style: |
+                      ha-card {
+                        --tile-rgb: 255, 193, 7;
+                        --tile-on: 0.4;
+                      }
 
           - type: horizontal-stack
             cards:
@@ -350,7 +313,7 @@ views:
                   {{ states('sensor.cameras_online') }}/{{ state_attr('sensor.cameras_online', 'total') }} online
                 icon: mdi:cctv
                 icon_color: >-
-                  {{ 'red' if state_attr('sensor.cameras_online', 'offline') else 'cyan' }}
+                  {{ 'red' if state_attr('sensor.cameras_online', 'offline') else 'grey' }}
                 layout: horizontal
                 tap_action:
                   action: navigate
@@ -359,10 +322,9 @@ views:
                 card_mod:
                   class: glass-tile row
                   style: |
-                    {% set down = state_attr('sensor.cameras_online', 'offline') %}
                     ha-card {
-                      --tile-rgb: {{ '244, 67, 54' if down else '0, 188, 212' }};
-                      --tile-on: {{ 0.5 if down else 0.25 }};
+                      --tile-rgb: 244, 67, 54;
+                      --tile-on: {{ 0.5 if state_attr('sensor.cameras_online', 'offline') else 0 }};
                     }
 
               - type: custom:mushroom-template-card
@@ -373,7 +335,7 @@ views:
                   {{ 'All good' if n == 0 else (items[0] if n == 1 and items else n ~ ' need attention') }}
                 icon: mdi:tools
                 icon_color: >-
-                  {{ 'green' if states('sensor.maintenance_attention') | int(0) == 0 else 'orange' }}
+                  {{ 'grey' if states('sensor.maintenance_attention') | int(0) == 0 else 'orange' }}
                 layout: horizontal
                 tap_action:
                   action: navigate
@@ -387,64 +349,101 @@ views:
                       --tile-on: {{ 0.4 if states('sensor.maintenance_attention') | int(0) > 0 else 0 }};
                     }
 
-          # Where the commuter is (sensor.partner_location is a neutral copy of the
-          # location tracker; the train comes from the transit service).
-          - type: custom:mushroom-template-card
-            primary: !include private/partner_name.yaml
-            secondary: >-
-              {%- set s = states('sensor.partner_location') -%}
-              {%- set train = state_attr('sensor.septa_commute', 'rider_on_train') -%}
-              {%- if train -%}
-                On train {{ train }} · home by {{ state_attr('sensor.septa_commute', 'actual_arrival_time') or '—' }}
-              {%- elif s == 'home' -%}Home
-              {%- elif s in ['unknown', 'unavailable'] -%}Location unavailable
-              {%- else -%}{{ 'Away' if s == 'not_home' else s }}
-              {%- endif -%}
-            icon: >-
-              {{ 'mdi:train' if state_attr('sensor.septa_commute', 'rider_on_train')
-                 else ('mdi:home-account' if is_state('sensor.partner_location', 'home') else 'mdi:map-marker-account') }}
-            icon_color: >-
-              {{ 'blue' if state_attr('sensor.septa_commute', 'rider_on_train')
-                 else ('green' if is_state('sensor.partner_location', 'home') else 'amber') }}
-            layout: horizontal
-            # Full width, so it doesn't leave an empty slot beside it.
-            grid_options:
-              columns: full
-            tap_action:
-              action: navigate
-              navigation_path: '#where'
-            card_mod:
-              class: glass-tile row
-
-          # Behind-the-scenes pages (activity log, Pi health), so they sit last.
+          # Partner and Vacuum share a row.
           - type: horizontal-stack
             cards:
+              # Where the commuter is. Home/away comes from
+              # binary_sensor.partner_home (WiFi or Maps, packages/presence.yaml),
+              # since the Maps position alone can be hours old;
+              # sensor.partner_location gives the place name when away, and the
+              # train comes from the transit service.
               - type: custom:mushroom-template-card
-                primary: History
-                secondary: Last 48 hours
-                icon: mdi:chart-timeline-variant-shimmer
-                icon_color: purple
+                primary: !include private/partner_name.yaml
+                secondary: >-
+                  {%- set s = states('sensor.partner_location') -%}
+                  {%- set train = state_attr('sensor.septa_commute', 'rider_on_train') -%}
+                  {%- if train -%}
+                    On train {{ train }} · home by {{ state_attr('sensor.septa_commute', 'actual_arrival_time') or '—' }}
+                  {%- elif is_state('binary_sensor.partner_home', 'on') -%}Home
+                  {%- elif s in ['unknown', 'unavailable'] -%}Location unavailable
+                  {%- else -%}{{ 'Away' if s == 'not_home' else s }}
+                  {%- endif -%}
+                icon: >-
+                  {{ 'mdi:train' if state_attr('sensor.septa_commute', 'rider_on_train')
+                     else ('mdi:home-account' if is_state('binary_sensor.partner_home', 'on') else 'mdi:map-marker-account') }}
+                icon_color: >-
+                  {{ 'blue' if state_attr('sensor.septa_commute', 'rider_on_train') else 'grey' }}
                 layout: horizontal
+                # A train trip is a long line at half width, so let it wrap.
+                multiline_secondary: true
                 tap_action:
                   action: navigate
-                  navigation_path: /dashboard-diagnostics/activity-log
-                  haptic: light
+                  navigation_path: '#where'
                 card_mod:
                   class: glass-tile row
 
               - type: custom:mushroom-template-card
-                primary: Pi status
+                primary: Vacuum
+                # Docked (its normal state): when it last cleaned, from
+                # sensor.vaculina_cleaning_history. Otherwise its state
+                # (Cleaning, Returning, Error...).
                 secondary: >-
-                  {{ states('sensor.system_monitor_processor_use') | round(0, default='—') }}% CPU
-                icon: mdi:server-network
-                icon_color: teal
+                  {%- set s = states('vacuum.vaculina') -%}
+                  {%- set last = as_datetime(states('sensor.vaculina_cleaning_history'), none) -%}
+                  {%- if s == 'docked' and last -%}
+                    {%- set days = (now().date() - as_local(last).date()).days -%}
+                    Cleaned {{ 'today' if days <= 0 else 'yesterday' if days == 1 else days ~ ' days ago' }}
+                  {%- else -%}
+                    {{ s | title }}
+                  {%- endif -%}
+                icon: mdi:robot-vacuum
+                icon_color: >-
+                  {% set s = states('vacuum.vaculina') %}
+                  {{ 'red' if s == 'error' else 'blue' if s in ['cleaning', 'returning'] else 'grey' }}
                 layout: horizontal
                 tap_action:
                   action: navigate
-                  navigation_path: /dashboard-diagnostics
-                  haptic: light
+                  navigation_path: '#vaculina'
+                  haptic: medium
                 card_mod:
                   class: glass-tile row
+                  style: |
+                    ha-card {
+                      --tile-rgb: 33, 150, 243;
+                      --tile-on: {{ 1 if states('vacuum.vaculina') in ['cleaning', 'returning'] else 0 }};
+                    }
+
+          # Pi status: only while something is wrong with the Pi (busy, hot,
+          # memory or disk nearly full, SSD trouble; sensor.pi_concerns in
+          # packages/house_status.yaml). Opens Diagnostics, which also has the
+          # Activity Log tab.
+          - type: conditional
+            grid_options:
+              columns: full
+            conditions:
+              - condition: numeric_state
+                entity: sensor.pi_concerns
+                above: 0
+            card:
+              type: custom:mushroom-template-card
+              primary: Pi status
+              secondary: >-
+                {%- set items = state_attr('sensor.pi_concerns', 'items') or [] -%}
+                {{ items[0] if items else '' }}{{ ' · +' ~ (items | count - 1) ~ ' more' if items | count > 1 else '' }}
+              icon: mdi:server-network
+              icon_color: red
+              layout: horizontal
+              tap_action:
+                action: navigate
+                navigation_path: /dashboard-diagnostics
+                haptic: light
+              card_mod:
+                class: glass-tile row
+                style: |
+                  ha-card {
+                    --tile-rgb: 244, 67, 54;
+                    --tile-on: 0.5;
+                  }
 
           # --- WHERE IS EVERYONE POP-UP (opened from the Partner tile) ---
           - type: custom:bubble-card

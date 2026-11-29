@@ -50,6 +50,20 @@ template:
             {% from 'house_status.jinja' import house_attention %}
             {{ house_attention() | from_json }}
 
+      # Home "Pi status" tile, shown only while something is wrong with the
+      # Pi (CPU busy, running hot, memory or disk nearly full, SSD trouble).
+      # State is the count; `items` lists them.
+      - name: "Pi Concerns"
+        unique_id: pi_concerns
+        icon: mdi:server-network
+        state: >-
+          {% from 'house_status.jinja' import pi_concerns %}
+          {{ pi_concerns() | from_json | count }}
+        attributes:
+          items: >-
+            {% from 'house_status.jinja' import pi_concerns %}
+            {{ pi_concerns() | from_json }}
+
       # Soonest event across the household calendars (Home "Live Activity").
       - name: "Next Calendar Event"
         unique_id: next_calendar_event
@@ -63,9 +77,9 @@ template:
             {{ (next_calendar_event() | from_json)['when'] }}
 
   - binary_sensor:
-      # Home's "All quiet" card. Off while any Live Activity card is showing
+      # Home's "All quiet" badge. Off while any Live Activity card is showing
       # (a train card, the theater, the vacuum or the 3D printer running) or
-      # while there's a weather alert or an attention chip.
+      # while there's a weather alert, an attention chip or a Pi problem.
       # A new Live Activity card should be added to this list too.
       - name: "House Quiet"
         unique_id: house_quiet
@@ -81,4 +95,5 @@ template:
              not in ['unavailable', 'unknown', 'off', 'standby'] %}
           {{ busy_when_on | select('is_state', 'on') | list | count == 0
              and not vacuum_busy and not printing
-             and states('sensor.house_attention') | int(0) == 0 }}
+             and states('sensor.house_attention') | int(0) == 0
+             and states('sensor.pi_concerns') | int(0) == 0 }}
