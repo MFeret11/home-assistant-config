@@ -1,0 +1,22 @@
+# Walking directions from Google's Routes API, for the Home dashboard's
+# "Trains home" button (pyscript/city_trains.py). Called only when the button
+# is pressed. The key is google_maps_api_key in secrets.yaml; it needs the
+# Routes API enabled. The field mask limits the answer to what
+# pyscript/modules/walk_route.py reads.
+rest_command:
+  google_walking_route:
+    url: "https://routes.googleapis.com/directions/v2:computeRoutes"
+    method: POST
+    timeout: 5
+    content_type: "application/json"
+    headers:
+      X-Goog-Api-Key: !secret google_maps_api_key
+      X-Goog-FieldMask: "routes.duration,routes.legs.steps.staticDuration,routes.legs.steps.navigationInstruction.instructions"
+    payload: >-
+      {
+        "origin": {"location": {"latLng": {"latitude": {{ from_lat | float }}, "longitude": {{ from_lon | float }}}}},
+        "destination": {"location": {"latLng": {"latitude": {{ to_lat | float }}, "longitude": {{ to_lon | float }}}}},
+        "travelMode": "WALK",
+        "languageCode": "en-US",
+        "units": "IMPERIAL"
+      }

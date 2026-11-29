@@ -6,19 +6,23 @@
 #   pyscript.city_trains_lookup, which asks the transit service (:8000) for the
 #   next trains from the home station to DESTINATION and writes
 #   sensor.city_trains (card: dashboards/components/shared/city_trains.yaml).
-# - Back home: while either of us is in Center City, binary_sensor.in_center_city
+# - Back home: while someone in PEOPLE is in Center City, binary_sensor.in_center_city
 #   is on and the Home dashboard shows a "Trains home" button. It calls
 #   pyscript.trains_home_lookup, which asks for the next trains from the
-#   Center City station nearest that person, with the walk to it worked out
-#   from their GPS, and writes sensor.trains_home
-#   (card: dashboards/components/home/trains_home.yaml).
+#   Center City station nearest that person, and writes sensor.trains_home
+#   (card: dashboards/components/home/trains_home.yaml). Google's Routes API
+#   (rest_command.google_walking_route, packages/walking_route.yaml) gives the
+#   streets and the walk time. Without an answer from Google, the card shows
+#   the compass direction and a walk time worked out from the GPS distance.
 #
 # Both cards share their markup (custom_templates/trains.jinja) and also list
 # SEPTA's alerts for the home lines.
 #
-# Nothing asks SEPTA on a timer: only a button press does, and the service
-# reuses any answer younger than a minute. The Center City check uses only the
-# GPS sensors already in HA. The home station and its walk time stay in the
+# Nothing asks SEPTA or Google on a timer: only a button press does, and the
+# service reuses any SEPTA answer younger than a minute. A press sends Google
+# the GPS position of whoever in PEOPLE is nearest a station; no sensor here stores it (a failed
+# request's log line can include it). The Center City check uses only the GPS
+# sensors already in HA. The home station and its walk time stay in the
 # service's own settings (its .env), so they aren't repeated here.
 #
 # Result sensor states: "idle" (card hidden), "loading", "ready" or "error".
@@ -27,6 +31,8 @@
 # the cards stay hidden.
 
 import math
+
+from walk_route import summarize
 
 DESTINATION = "Suburban Station"  # to the city; spelled as SEPTA's NextToArrive spells it
 SHOW_MINUTES = 20                 # how long the results stay on the screen
@@ -43,15 +49,16 @@ CITY_RADIUS_M = 1500
 WALK_M_PER_MIN = 80        # an easy city walking pace
 STREET_FACTOR = 1.3        # streets are longer than the straight line
 MAX_FIX_AGE_MIN = 30       # an older GPS position doesn't count
-NO_DIRECTION_M = 100       # this close to the station, a compass direction isn't worth showing
+NO_DIRECTION_M = 100       # this close to the station, directions aren't worth showing
 COMPASS = ["north", "northeast", "east", "southeast",
            "south", "southwest", "west", "northwest"]
 
-# Each person: (GPS sensor, home sensor). Someone at home is never "in the city",
+# Whose position counts: (GPS sensor, home sensor). Only people who can open the
+# dashboard away from home (Tailscale). To add someone, also add their sensors
+# to in_center_city_changed() below. Someone at home is never "in the city",
 # whatever an old position says.
 PEOPLE = {
     "me": ("sensor.me_location", "binary_sensor.me_home"),
-    "partner": ("sensor.partner_location", "binary_sensor.partner_home"),
 }
 IN_CITY_ENTITY = "binary_sensor.in_center_city"
 
@@ -153,11 +160,16 @@ def _hide_later(entity):
     state.set(entity, "idle", NAMES[entity])
 
 
+def _show_loading(entity):
+    """Show that a lookup has started, keeping the last answer's attributes."""
+    state.set(entity, "loading", {**_current(entity)[1], **NAMES[entity]})
+
+
 def _lookup(entity, url, destination, extra=None):
     """Ask the transit service for a trip and write it to `entity`, with any
     `extra` attributes the card needs."""
     from datetime import datetime
-    state.set(entity, "loading", {**_current(entity)[1], **NAMES[entity]})
+    _show_loading(entity)
 
     trip = task.executor(_get_json, url)
     alerts = task.executor(_get_json, f"{SERVICE_URL}/api/alerts")
@@ -200,20 +212,45 @@ def city_trains_lookup():
 @service
 def trains_home_lookup():
     """Look up the next trains home from the Center City station nearest
-    whoever is in the city (Home dashboard button). With nobody located
+    whoever in PEOPLE is in the city (Home dashboard button). With nobody located
     there, it starts from DESTINATION with the service's usual walk time."""
     task.unique("trains_home_lookup")
-    _update_in_city()
-    where = _current(IN_CITY_ENTITY)[1]
-    station = where.get("station") or DESTINATION
+    _show_loading(TO_HOME)  # before Google, which can take a few seconds
+    station, walk, directions = DESTINATION, None, None
+    nearest = _update_in_city()
+    if nearest:
+        station, metres, compass, position = nearest
+        walk = _walk_minutes(metres)
+        if metres >= NO_DIRECTION_M:
+            directions = f"Head {compass}"
+            route = _walking_route(position, CITY_STATIONS[station])
+            if route:
+                directions, walk = route
     url = f"{SERVICE_URL}/api/trip_home?origin={_quote(station)}"
-    if where.get("walk_minutes") is not None:
-        url += f"&walk={where['walk_minutes']}"
-    _lookup(TO_HOME, url, "home", {"from_station": station})
+    if walk is not None:
+        url += f"&walk={walk}"
+    _lookup(TO_HOME, url, "home", {"from_station": station, "directions": directions})
+
+
+def _walking_route(start, end):
+    """(directions, walk minutes) from Google for a walk between two
+    (lat, lon) points, or None on any failure. Never logs the position."""
+    try:
+        reply = service.call("rest_command", "google_walking_route", return_response=True,
+                             from_lat=start[0], from_lon=start[1],
+                             to_lat=end[0], to_lon=end[1])
+    except Exception as err:
+        log.warning(f"city_trains: Google walking route failed: {type(err).__name__}")
+        return None
+    reply = reply or {}
+    route = summarize(reply.get("content")) if reply.get("status") == 200 else None
+    if route is None:
+        log.warning(f"city_trains: no walking route from Google (status {reply.get('status')})")
+    return route
 
 
 # ---------------------------------------------------------------------------
-# Is either of us in Center City?
+# Is anyone in PEOPLE in Center City?
 # ---------------------------------------------------------------------------
 
 @pyscript_compile
@@ -269,6 +306,11 @@ def _nearest_city_station(position, stations, radius_m):
     return best, metres, _compass(position, stations[best])
 
 
+def _walk_minutes(metres):
+    """Walk time estimated from the straight-line distance."""
+    return math.ceil(metres * STREET_FACTOR / WALK_M_PER_MIN)
+
+
 def _city_position(gps_entity, home_entity, now):
     """This person's (lat, lon) if it is fresh and they aren't home, else None."""
     if _current(home_entity)[0] == "on":
@@ -285,8 +327,11 @@ def _city_position(gps_entity, home_entity, now):
 
 
 def _update_in_city():
-    """Set binary_sensor.in_center_city from both GPS positions. When both of
-    us are in town, the station nearest either one is used."""
+    """Set binary_sensor.in_center_city from the GPS position of everyone in
+    PEOPLE. With more than one in town, whoever is nearest a station is used.
+    Returns (station,
+    metres, compass direction, position) for that person, or None. The
+    position is left out of the sensor on purpose."""
     from datetime import datetime
     now = datetime.now().astimezone()
     best = None
@@ -296,22 +341,21 @@ def _update_in_city():
             continue
         found = _nearest_city_station(position, CITY_STATIONS, CITY_RADIUS_M)
         if found and (best is None or found[1] < best[1]):
-            best = found
+            best = (*found, position)
     attrs = {"friendly_name": "In Center City", "icon": "mdi:city-variant-outline"}
     if best:
-        walk = math.ceil(best[1] * STREET_FACTOR / WALK_M_PER_MIN)
-        attrs.update(station=best[0], walk_minutes=walk)
+        attrs.update(station=best[0], walk_minutes=_walk_minutes(best[1]))
         if best[1] >= NO_DIRECTION_M:
             attrs["direction"] = best[2]
     new_state = "on" if best else "off"
     if _current(IN_CITY_ENTITY) != (new_state, attrs):
         state.set(IN_CITY_ENTITY, new_state, attrs)
+    return best
 
 
 @state_trigger(
     "sensor.me_location.latitude", "sensor.me_location.longitude",
-    "sensor.partner_location.latitude", "sensor.partner_location.longitude",
-    "binary_sensor.me_home", "binary_sensor.partner_home",
+    "binary_sensor.me_home",
 )
 def in_center_city_changed():
     _update_in_city()

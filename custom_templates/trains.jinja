@@ -1,7 +1,8 @@
 {#- Shared markup for the on-demand train cards: the kitchen's "Trains to the
     city" (sensor.city_trains) and the Home dashboard's "Trains home"
     (sensor.trains_home). Both sensors come from pyscript/city_trains.py and
-    have the same attributes. In a markdown card:
+    have the same attributes; only trains_home has `directions` (the walk to the
+    station). In a markdown card:
       {% from 'trains.jinja' import trains_card %}{{ trains_card('sensor.city_trains', '🚆 To Suburban Station') }}
     After editing, run homeassistant.reload_custom_templates. -#}
 {% macro trains_card(entity, title) %}
@@ -9,6 +10,10 @@
 {% set walk = a.get('walk_minutes') or 0 %}
 ## {{ title }}
 
+{% if a.get('directions') %}
+🚶 {{ a.get('directions') }}
+
+{% endif %}
 {% for x in a.get('alerts') or [] %}
   🚨 **{{ x }}**
 {% endfor %}

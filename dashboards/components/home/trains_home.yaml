@@ -1,10 +1,11 @@
-# "Trains home": shown while either of us is in Center City
+# "Trains home": shown while I am in Center City
 # (binary_sensor.in_center_city, from GPS in pyscript/city_trains.py). One tap
-# asks SEPTA for the next trains home from the Center City station nearest
-# that person, with the walk to it (time and compass direction) worked out
-# from their position. The answer
-# shows below for 20 minutes; nothing polls in between. The markup is shared
-# with the kitchen's "Trains to the city" card: custom_templates/trains.jinja.
+# asks SEPTA for the next trains home from the Center City station nearest me.
+# The button shows a rough walk (time and compass direction) from my position;
+# the answer adds Google's street directions and walk time, or the compass
+# direction if Google doesn't answer. It shows below for 20 minutes; nothing
+# polls in between. The markup is shared with the kitchen's "Trains to the
+# city" card: custom_templates/trains.jinja.
 # A list of cards: home.yaml includes it inside a vertical-stack.
 - type: custom:mushroom-template-card
   primary: Trains home

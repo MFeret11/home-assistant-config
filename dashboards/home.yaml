@@ -127,7 +127,7 @@ views:
                     entity: binary_sensor.house_quiet
                     state: "on"
 
-          # Trains home, only while one of us is in Center City.
+          # Trains home, only while I am in Center City.
           - type: conditional
             conditions:
               - condition: state

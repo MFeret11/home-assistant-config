@@ -66,6 +66,11 @@ TEST_SUITES = [
         "name": "PC Window Suite",
         "file": "test_pc_window.py",
         "desc": "configuration.yaml and pyscript/modules/pc_window.py agree on which PC windows aren't games"
+    },
+    {
+        "name": "Walking Directions Suite",
+        "file": "test_walk_route.py",
+        "desc": "Sample Google walking routes become the line on the Trains home card"
     }
 ]
 
