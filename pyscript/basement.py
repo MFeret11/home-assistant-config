@@ -76,7 +76,6 @@ from basement_palettes import (
     LIBRARY_TABS,
     TAB_ALL,
     MY_THEME_ICON,
-    ROOM_ZONES,
     ROOM_BULBS,
     STAIR_BULBS,
     room_plan,

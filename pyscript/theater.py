@@ -30,8 +30,6 @@ BOOT_TIMESTAMP = time.time()
 
 from pc_window import parse_pc_active_window  # pyscript/modules/pc_window.py: is the PC in a game?
 from theater_art import (  # pyscript/modules/theater_art.py: online poster and box art lookups
-    RE_ROM_EXT,
-    RE_ROM_TAGS,
     _ART_CACHE,
     _CIRCUIT_STATE,
     _fetch_game_art_from_secrets,

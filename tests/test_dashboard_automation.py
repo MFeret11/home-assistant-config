@@ -9,7 +9,6 @@ import sys
 import os
 import time
 import builtins
-import re
 
 # ------------------------------------------------------------------------------
 # 1. STATEFUL MOCK RUNTIME & HARNESS

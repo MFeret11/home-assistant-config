@@ -7,7 +7,6 @@ Run: PYTHONPATH=~/ha_config/pyscript python3 ~/ha_config/tests/test_preflight_he
 """
 import sys
 import os
-import time
 import builtins
 
 pyscript_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "pyscript"))
