@@ -1,7 +1,8 @@
 # "Trains home": shown while either of us is in Center City
 # (binary_sensor.in_center_city, from GPS in pyscript/city_trains.py). One tap
 # asks SEPTA for the next trains home from the Center City station nearest
-# that person, with the walk to it worked out from their position. The answer
+# that person, with the walk to it (time and compass direction) worked out
+# from their position. The answer
 # shows below for 20 minutes; nothing polls in between. The markup is shared
 # with the kitchen's "Trains to the city" card: custom_templates/trains.jinja.
 # A list of cards: home.yaml includes it inside a vertical-stack.
@@ -11,8 +12,9 @@
     {% set s = states('sensor.trains_home') %}
     {% set where = state_attr('binary_sensor.in_center_city', 'station') %}
     {% set walk = state_attr('binary_sensor.in_center_city', 'walk_minutes') %}
+    {% set way = state_attr('binary_sensor.in_center_city', 'direction') %}
     {% if s == 'loading' %}Checking SEPTA…
-    {% elif where %}From {{ where }} · ~{{ walk }} min walk
+    {% elif where %}From {{ where }} · ~{{ walk }} min walk{{ ' ' ~ way if way else '' }}
     {% else %}Tap for the next trains{% endif %}
   icon: mdi:home-import-outline
   icon_color: >-

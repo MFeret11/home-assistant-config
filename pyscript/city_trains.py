@@ -43,6 +43,9 @@ CITY_RADIUS_M = 1500
 WALK_M_PER_MIN = 80        # an easy city walking pace
 STREET_FACTOR = 1.3        # streets are longer than the straight line
 MAX_FIX_AGE_MIN = 30       # an older GPS position doesn't count
+NO_DIRECTION_M = 100       # this close to the station, a compass direction isn't worth showing
+COMPASS = ["north", "northeast", "east", "southeast",
+           "south", "southwest", "west", "northwest"]
 
 # Each person: (GPS sensor, home sensor). Someone at home is never "in the city",
 # whatever an old position says.
@@ -230,6 +233,19 @@ def _distance_m(a, b):
 
 
 @pyscript_compile
+def _compass(a, b):
+    """Which way to head from point a to point b, as one of COMPASS
+    (eight 45-degree slices, centred on north, northeast and so on)."""
+    import math
+    p1, p2 = math.radians(a[0]), math.radians(b[0])
+    dlon = math.radians(b[1] - a[1])
+    x = math.sin(dlon) * math.cos(p2)
+    y = math.cos(p1) * math.sin(p2) - math.sin(p1) * math.cos(p2) * math.cos(dlon)
+    bearing = (math.degrees(math.atan2(x, y)) + 360) % 360
+    return COMPASS[round(bearing / 45) % 8]
+
+
+@pyscript_compile
 def _fix_age_min(last_seen, now):
     """Minutes since the phone reported this position, or None if unknown."""
     from datetime import datetime
@@ -244,10 +260,13 @@ def _fix_age_min(last_seen, now):
 
 @pyscript_compile
 def _nearest_city_station(position, stations, radius_m):
-    """(station, metres) for the nearest station within radius_m, else None."""
+    """(station, metres, compass direction) for the nearest station within
+    radius_m, else None."""
     best = min(stations, key=lambda name: _distance_m(position, stations[name]))
     metres = _distance_m(position, stations[best])
-    return (best, metres) if metres <= radius_m else None
+    if metres > radius_m:
+        return None
+    return best, metres, _compass(position, stations[best])
 
 
 def _city_position(gps_entity, home_entity, now):
@@ -282,6 +301,8 @@ def _update_in_city():
     if best:
         walk = math.ceil(best[1] * STREET_FACTOR / WALK_M_PER_MIN)
         attrs.update(station=best[0], walk_minutes=walk)
+        if best[1] >= NO_DIRECTION_M:
+            attrs["direction"] = best[2]
     new_state = "on" if best else "off"
     if _current(IN_CITY_ENTITY) != (new_state, attrs):
         state.set(IN_CITY_ENTITY, new_state, attrs)
