@@ -508,46 +508,78 @@ views:
             icon: mdi:printer-3d
             <<: *popup_look
             cards:
-              - type: picture-entity
-                entity: image.office_creality_printer_current_print_preview
-                show_name: false
-                show_state: false
-                card_mod:
-                  style: |
-                    ha-card {
-                      margin-bottom: 8px !important;
-                      background: rgba(255, 255, 255, 0.03) !important;
-                    }
-              - type: custom:mushroom-template-card
-                primary: >-
-                  {{ states('sensor.office_creality_printer_current_object') | default('Print', true) }}
-                secondary: >-
-                  {% set left = states('sensor.office_creality_printer_print_time_left') %}
-                  {{ states('sensor.office_creality_printer_print_status') | title }} ·
-                  {{ states('sensor.office_creality_printer_print_progress') }}% ·
-                  layer {{ states('sensor.office_creality_printer_working_layer') }}/{{ states('sensor.office_creality_printer_total_layers') }}{% if left | is_number and left | int > 0 %} · {{ (left | int // 3600) }}h {{ ((left | int % 3600) // 60) }}m left{% endif %}
-                icon: mdi:printer-3d-nozzle
-                icon_color: amber
-                layout: horizontal
-                card_mod:
-                  style: |
-                    ha-card {
-                      margin-bottom: 8px !important;
-                    }
-              - type: entities
-                entities:
-                  - entity: sensor.office_creality_printer_nozzle_temperature
-                    name: Nozzle
-                  - entity: sensor.office_creality_printer_bed_temperature
-                    name: Bed
-                  - entity: sensor.office_creality_printer_chamber_temperature
-                    name: Chamber
-                  - entity: sensor.office_creality_printer_print_speed
-                    name: Print Speed
-                  - entity: sensor.office_creality_printer_filament_status
-                    name: Filament
-                  - entity: light.office_creality_printer_light
-                    name: Printer Light
+              - type: conditional
+                conditions:
+                  - condition: state
+                    entity: sensor.office_creality_printer_print_status
+                    state:
+                      - unavailable
+                      - unknown
+                      - "off"
+                grid_options:
+                  columns: full
+                  rows: auto
+                card:
+                  type: custom:mushroom-template-card
+                  primary: Printer is off
+                  icon: mdi:printer-3d-off
+                  icon_color: grey
+                  layout: horizontal
+              - type: conditional
+                conditions:
+                  - condition: state
+                    entity: sensor.office_creality_printer_print_status
+                    state_not:
+                      - unavailable
+                      - unknown
+                      - "off"
+                grid_options:
+                  columns: full
+                  rows: auto
+                card:
+                  type: vertical-stack
+                  cards:
+                    - type: picture-entity
+                      entity: image.office_creality_printer_current_print_preview
+                      show_name: false
+                      show_state: false
+                      card_mod:
+                        style: |
+                          ha-card {
+                            margin-bottom: 8px !important;
+                            background: rgba(255, 255, 255, 0.03) !important;
+                          }
+                    - type: custom:mushroom-template-card
+                      primary: >-
+                        {{ states('sensor.office_creality_printer_current_object') | default('Print', true) }}
+                      secondary: >-
+                        {% set left = states('sensor.office_creality_printer_print_time_left') %}
+                        {{ states('sensor.office_creality_printer_print_status') | title }} ·
+                        {{ states('sensor.office_creality_printer_print_progress') }}% ·
+                        layer {{ states('sensor.office_creality_printer_working_layer') }}/{{ states('sensor.office_creality_printer_total_layers') }}{% if left | is_number and left | int > 0 %} · {{ (left | int // 3600) }}h {{ ((left | int % 3600) // 60) }}m left{% endif %}
+                      icon: mdi:printer-3d-nozzle
+                      icon_color: amber
+                      layout: horizontal
+                      multiline_secondary: true
+                      card_mod:
+                        style: |
+                          ha-card {
+                            margin-bottom: 8px !important;
+                          }
+                    - type: entities
+                      entities:
+                        - entity: sensor.office_creality_printer_nozzle_temperature
+                          name: Nozzle
+                        - entity: sensor.office_creality_printer_bed_temperature
+                          name: Bed
+                        - entity: sensor.office_creality_printer_chamber_temperature
+                          name: Chamber
+                        - entity: sensor.office_creality_printer_print_speed
+                          name: Print Speed
+                        - entity: sensor.office_creality_printer_filament_status
+                          name: Filament
+                        - entity: light.office_creality_printer_light
+                          name: Printer Light
 
       # =========================================================
       # SECTION 4: FORECAST

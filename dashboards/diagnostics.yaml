@@ -43,28 +43,6 @@ views:
                 card_mod:
                   class: glass-chip
                   style: "ha-card { --tile-rgb: 255, 179, 0; }"
-              - type: template
-                icon: mdi:history
-                content: Activity Log
-                icon_color: purple
-                tap_action:
-                  action: navigate
-                  navigation_path: /dashboard-diagnostics/activity-log
-                  haptic: light
-                card_mod:
-                  class: glass-chip
-                  style: "ha-card { --tile-rgb: 156, 39, 176; }"
-              - type: template
-                icon: mdi:tools
-                content: Maintenance
-                icon_color: orange
-                tap_action:
-                  action: navigate
-                  navigation_path: /dashboard-diagnostics/maintenance
-                  haptic: light
-                card_mod:
-                  class: glass-chip
-                  style: "ha-card { --tile-rgb: 255, 152, 0; }"
           # Infrastructure KPI tiles: 2x2 so labels and values fit on a phone
           # (a horizontal-stack squeezed all four into one row and cut them off).
           - type: grid
@@ -265,6 +243,10 @@ views:
             secondary: >-
               {% set s = states('binary_sensor.big_tablet_interactive') %}
               {% if s == 'on' %}On{% elif s == 'off' %}Off{% else %}Unknown: turn on the Interactive sensor in the Companion app{% endif %}
+            multiline_secondary: true
+            grid_options:
+              columns: full
+              rows: auto
             icon: >-
               {{ 'mdi:tablet-dashboard' if is_state('binary_sensor.big_tablet_interactive', 'on') else 'mdi:tablet' }}
             icon_color: >-
@@ -555,6 +537,10 @@ views:
             filter: all
             sort: due
             group_by: none
+            # Tall enough for a few chores at once; the rest scroll.
+            grid_options:
+              columns: full
+              rows: 10
           # Car chores (Acura TL) count miles from this number; update it now and then.
           - type: entities
             entities:
@@ -738,7 +724,8 @@ views:
           - type: heading
             heading: Batteries
             icon: mdi:battery-heart-variant
-          # Lists every battery sensor, lowest first, so new devices show up on their own.
+          # Lists every battery sensor with a level, lowest first, so new devices show
+          # up on their own.
           - type: custom:auto-entities
             card:
               type: entities
@@ -747,6 +734,9 @@ views:
                 - domain: sensor
                   attributes:
                     device_class: battery
+              exclude:
+                - state: unavailable
+                - state: unknown
             sort:
               method: state
               numeric: true
@@ -823,7 +813,7 @@ views:
               hours_to_show: 48
               grid_options:
                 columns: full
-                rows: auto
+                rows: 8  # a fixed height: with auto, the list shrinks to about two events
             filter:
               include:
                 - domain: person
@@ -860,7 +850,7 @@ views:
             hours_to_show: 48
             grid_options:
               columns: full
-              rows: auto
+              rows: 8  # a fixed height: with auto, the list shrinks to about two events
 
       # Section 3: Lighting & Presence (48 Hours)
       - type: grid
@@ -881,4 +871,4 @@ views:
             hours_to_show: 48
             grid_options:
               columns: full
-              rows: auto
+              rows: 8  # a fixed height: with auto, the list shrinks to about two events

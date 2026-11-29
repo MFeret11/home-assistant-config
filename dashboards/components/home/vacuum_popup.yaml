@@ -16,11 +16,15 @@ cards:
     primary: >-
       Vaculina • {{ states('vacuum.vaculina') | title }}
     secondary: >-
-      Battery: {{ states('sensor.vaculina_battery_level') }}% • Cleaned: {{ states('sensor.vaculina_cleaned_area') | round(0, default='—') }} ft² • Dock: {{ states('sensor.vaculina_charging_status') | title }}
+      Battery: {{ states('sensor.vaculina_battery_level') }}% • Cleaned: {{ states('sensor.vaculina_cleaned_area') | round(0, default='—') }} ft² • Dock: {{ states('sensor.vaculina_charging_status') | replace('_', ' ') | capitalize }}
     icon: mdi:robot-vacuum
     icon_color: >-
       {% set s = states('vacuum.vaculina') %}
       {{ 'red' if s == 'error' else 'blue' if s in ['cleaning', 'returning'] else 'green' }}
+    multiline_secondary: true
+    grid_options:
+      columns: full
+      rows: auto
     card_mod:
       style: |
         ha-card {

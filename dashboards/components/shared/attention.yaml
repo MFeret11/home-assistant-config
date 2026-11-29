@@ -26,5 +26,5 @@ card_mod:
     # Chips sit inside ha-markdown's shadow root.
     ha-markdown $: |
       p { margin: 0 !important; display: flex; flex-wrap: wrap; gap: 10px; }
-      .chip { display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 999px; background: rgba(232, 163, 61, 0.16); color: #f2c27a; font-size: 19px; font-weight: 500; }
-      .chip ha-icon { --mdc-icon-size: 22px; }
+      span { display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 999px; background: rgba(232, 163, 61, 0.16); color: #f2c27a; font-size: 19px; font-weight: 500; }
+      span ha-icon { --mdc-icon-size: 22px; }

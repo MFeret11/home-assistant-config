@@ -30,30 +30,25 @@ card:
       {%- set trim = states('input_number.theater_announcer_volume') | default('0.0', true) -%}
       {%- set backdrop = state_attr('sensor.theater_current_poster', 'backdrop_url') -%}
       {%- set has_art = backdrop and backdrop not in bad -%}
-      <div class="theater-marquee-hero sports-hero{{ '' if has_art else ' no-art' }}">
+      <article>
         {%- if has_art -%}
-        <div class="marquee-backdrop" style="background-image: url('{{ backdrop }}');"></div>
+        <aside><img src="{{ backdrop }}" alt="" /></aside>
         {%- endif -%}
-        <div class="marquee-scrim"></div>
-        <div class="marquee-badge">
-          <span class="mode-tag">{{ 'LIVE BROADCAST' if game_state == 'IN' else ('FINAL' if game_state == 'POST' else 'GAME DAY') }}</span>
-        </div>
-        <div class="scoreboard-container">
-          <div class="scoreboard-team left-team">
-            <img class="team-logo-img" src="{{ team_logo }}" alt="{{ team_abbr }}" />
-            <span class="team-code">{{ team_abbr }}</span>
-          </div>
-          <div class="scoreboard-middle">
-            <div class="score-numbers">
+        <header><mark>{{ 'LIVE BROADCAST' if game_state == 'IN' else ('FINAL' if game_state == 'POST' else 'GAME DAY') }}</mark></header>
+        <footer>
+          <figure>
+            <img src="{{ team_logo }}" alt="{{ team_abbr }}" />
+            <figcaption>{{ team_abbr }}</figcaption>
+          </figure>
+          <section>
+            <h1>
               {%- if game_state == 'PRE' -%}
-              <span class="sep">VS</span>
+              <span>VS</span>
               {%- else -%}
-              <span class="num">{{ team_score }}</span>
-              <span class="sep">-</span>
-              <span class="num">{{ opp_score }}</span>
+              {{ team_score }}<span>-</span>{{ opp_score }}
               {%- endif -%}
-            </div>
-            <div class="game-status-pill">
+            </h1>
+            <mark>
               {%- if game_state == 'POST' -%}
                 FINAL
               {%- elif game_state == 'PRE' -%}
@@ -65,8 +60,8 @@ card:
               {%- else -%}
                 KICKOFF
               {%- endif -%}
-            </div>
-            <div class="game-extra-stats">
+            </mark>
+            <small>
               {%- if game_state == 'PRE' -%}
                 {%- set tv = state_attr(t, 'tv_network') -%}
                 {%- set odds = state_attr(t, 'odds') -%}
@@ -74,23 +69,23 @@ card:
               {%- else -%}
                 {{ down_dist if down_dist else ('Stadium Surround • Trim: ' ~ trim ~ ' dB') }}
               {%- endif -%}
-            </div>
+            </small>
             {%- if last_play and last_play not in ['none', 'None', 'unknown', 'unavailable', ''] -%}
-            <div class="game-last-play">
+            <em>
               {{ last_play }}
-            </div>
+            </em>
             {%- endif -%}
-          </div>
-          <div class="scoreboard-team right-team">
+          </section>
+          <figure>
             {%- if opp_logo and opp_logo not in ['none', 'None', 'unknown', 'unavailable', ''] -%}
-              <img class="team-logo-img" src="{{ opp_logo }}" alt="{{ opp_abbr }}" />
+              <img src="{{ opp_logo }}" alt="{{ opp_abbr }}" />
             {%- else -%}
-              <div class="team-logo-fallback">{{ opp_abbr[:3] }}</div>
+              <b>{{ opp_abbr[:3] }}</b>
             {%- endif -%}
-            <span class="team-code">{{ opp_abbr }}</span>
-          </div>
-        </div>
-      </div>
+            <figcaption>{{ opp_abbr }}</figcaption>
+          </figure>
+        </footer>
+      </article>
     {%- else -%}
       {%- set backdrop = state_attr('sensor.theater_current_poster', 'backdrop_url') -%}
       {%- set poster = states('sensor.theater_current_poster') -%}
@@ -98,248 +93,263 @@ card:
       {%- set subtitle = state_attr('sensor.theater_current_poster', 'subtitle') | default('Active Session', true) -%}
       {%- set poster_img = poster if poster and poster not in bad else '' -%}
       {%- set bg_img = backdrop if backdrop and backdrop not in bad else poster_img -%}
-      <div class="theater-marquee-hero{{ '' if bg_img else ' no-art' }}">
+      <article>
         {%- if bg_img -%}
-        <div class="marquee-backdrop" style="background-image: url('{{ bg_img }}');"></div>
+        <aside><img src="{{ bg_img }}" alt="" /></aside>
         {%- endif -%}
-        <div class="marquee-scrim"></div>
-        <div class="marquee-content-split">
+        <section>
           {%- if poster_img -%}
-            <div class="theatrical-poster-frame">
-              <img class="theatrical-poster-img" src="{{ poster_img }}" alt="{{ title }}" />
-            </div>
+          <figure><img src="{{ poster_img }}" alt="{{ title }}" /></figure>
           {%- endif -%}
-          <div class="marquee-info-pane">
-            <div class="marquee-badge-inline">
-              <span class="mode-tag">{{ mode | upper }}</span>
-            </div>
-            <div class="marquee-title">{{ title }}</div>
-            <div class="marquee-subtitle">{{ subtitle }}</div>
+          <div>
+            <mark>{{ mode | upper }}</mark>
+            <h2>{{ title }}</h2>
+            <h3>{{ subtitle }}</h3>
           </div>
-        </div>
-      </div>
+        </section>
+      </article>
     {%- endif -%}
+  # The markdown card strips class and style attributes, and its content sits inside
+  # ha-markdown's shadow root, so everything is styled by tag:
+  #   article = the hero (no aside = no art), aside = blurred backdrop, mark = pills
+  #   poster: section > figure (poster) + div (mode, h2 title, h3 subtitle)
+  #   sports: header (status) + footer (figure = team, section = score and game status)
   card_mod:
-    style: |
-      {% set mode = states('sensor.theater_mode') %}
-      {% set rgb = {
-        'game':   ['76, 175, 80',  '27, 94, 32',  '129, 199, 132'],
-        'music':  ['30, 215, 96',  '15, 100, 45', '30, 215, 96'],
-        'sports': ['0, 170, 35',   '0, 95, 20',   '50, 205, 50'],
-      }.get(mode, ['33, 150, 243', '13, 71, 161', '66, 165, 245']) %}
-      ha-card {
-        contain: content !important;
-        background: transparent !important;
-        border: none !important;
-        box-shadow: none !important;
-        padding: 0 !important;
-        margin: 0 0 10px 0 !important;
-        border-radius: 20px !important;
-        overflow: hidden !important;
-      }
-      ha-markdown {
-        padding: 0 !important;
-      }
-      .theater-marquee-hero {
-        position: relative;
-        width: 100%;
-        min-height: 320px;
-        height: 320px;
-        border-radius: 20px;
-        overflow: hidden;
-        box-shadow: 0 14px 36px rgba(0, 0, 0, 0.9), 0 0 28px rgba({{ rgb[0] }}, 0.45);
-        border: 1.5px solid rgba({{ rgb[2] }}, 0.65);
-        background: linear-gradient(90deg, #0b0f19 0%, #151c2e 50%, #0b0f19 100%);
-        background-size: 200% 100%;
-        animation: marqueeSkeleton 2.5s linear 4;
-      }
-      .theater-marquee-hero.no-art {
-        animation: none;
-        background: linear-gradient(135deg, rgba({{ rgb[1] }}, 0.6) 0%, #0b0f19 70%);
-      }
-      @keyframes marqueeSkeleton {
-        0% { background-position: 200% 0; }
-        100% { background-position: -200% 0; }
-      }
-      .marquee-backdrop {
-        position: absolute;
-        inset: 0;
-        background-size: cover;
-        background-position: center center;
-        filter: blur(14px) brightness(0.40);
-        transform: scale(1.08);
-      }
-      .marquee-scrim {
-        position: absolute;
-        inset: 0;
-        background: linear-gradient(135deg, rgba(0, 0, 0, 0.8) 0%, rgba(5, 7, 12, 0.5) 50%, rgba(0, 0, 0, 0.85) 100%);
-        pointer-events: none;
-      }
-      .marquee-content-split {
-        position: absolute;
-        inset: 0;
-        display: flex;
-        align-items: center;
-        padding: 20px 24px;
-        gap: 22px;
-        z-index: 2;
-      }
-      .theatrical-poster-frame {
-        flex-shrink: 0;
-        height: 275px;
-        width: 185px;
-        border-radius: 16px;
-        overflow: hidden;
-        box-shadow: 0 16px 36px rgba(0, 0, 0, 0.95), 0 0 24px rgba({{ rgb[0] }}, 0.55);
-        border: 1.5px solid rgba({{ rgb[2] }}, 0.85);
-        background: #000000;
-      }
-      .theatrical-poster-img {
-        width: 100%;
-        height: 100%;
-        object-fit: cover;
-        display: block;
-      }
-      .marquee-info-pane {
-        flex: 1;
-        min-width: 0;
-        display: flex;
-        flex-direction: column;
-        justify-content: center;
-        gap: 10px;
-      }
-      .marquee-badge-inline {
-        display: flex;
-      }
-      .marquee-badge {
-        position: absolute;
-        top: 14px;
-        left: 14px;
-        z-index: 3;
-      }
-      .mode-tag {
-        display: inline-block;
-        padding: 4px 10px;
-        border-radius: 8px;
-        background: rgba(0, 0, 0, 0.7);
-        backdrop-filter: blur(8px);
-        border: 1px solid rgba({{ rgb[2] }}, 0.8);
-        color: #ffffff;
-        font-size: 11px;
-        font-weight: 800;
-        letter-spacing: 1.2px;
-        text-transform: uppercase;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
-      }
-      .marquee-title {
-        font-size: 1.75rem;
-        font-weight: 900;
-        color: #ffffff;
-        text-shadow: 0 2px 14px rgba(0, 0, 0, 0.98);
-        line-height: 1.15;
-        letter-spacing: -0.02em;
-        display: -webkit-box;
-        -webkit-line-clamp: 2;
-        -webkit-box-orient: vertical;
-        overflow: hidden;
-      }
-      .marquee-subtitle {
-        font-size: 1.05rem;
-        font-weight: 600;
-        color: rgba(255, 255, 255, 0.9);
-        text-shadow: 0 1px 8px rgba(0, 0, 0, 0.95);
-        display: -webkit-box;
-        -webkit-line-clamp: 2;
-        -webkit-box-orient: vertical;
-        overflow: hidden;
-      }
-      .scoreboard-container {
-        position: absolute;
-        inset: 0;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding: 30px 24px 16px 24px;
-        z-index: 2;
-      }
-      .scoreboard-team {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 8px;
-        width: 80px;
-      }
-      .team-logo-img {
-        width: 74px;
-        height: 74px;
-        object-fit: contain;
-        filter: drop-shadow(0 4px 14px rgba(0, 0, 0, 0.9));
-      }
-      .team-logo-fallback {
-        width: 70px;
-        height: 70px;
-        border-radius: 50%;
-        background: rgba(255, 255, 255, 0.12);
-        border: 2px solid rgba(255, 255, 255, 0.35);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 18px;
-        font-weight: 900;
-        color: #ffffff;
-      }
-      .team-code {
-        font-size: 13px;
-        font-weight: 800;
-        letter-spacing: 1.5px;
-        color: #ffffff;
-        text-shadow: 0 2px 8px rgba(0,0,0,0.95);
-      }
-      .scoreboard-middle {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 6px;
-        text-align: center;
-      }
-      .score-numbers {
-        font-size: 2.8rem;
-        font-weight: 900;
-        font-family: monospace;
-        color: #ffffff;
-        letter-spacing: 3px;
-        text-shadow: 0 4px 18px rgba(0, 0, 0, 0.98);
-        line-height: 1;
-      }
-      .score-numbers .sep {
-        color: rgba(255, 255, 255, 0.45);
-        margin: 0 6px;
-      }
-      .game-status-pill {
-        display: inline-block;
-        padding: 3px 12px;
-        border-radius: 20px;
-        background: rgba(0, 170, 35, 0.4);
-        border: 1px solid rgba(0, 200, 45, 0.7);
-        font-size: 11px;
-        font-weight: 800;
-        letter-spacing: 1px;
-        color: #a7f3d0;
-        text-transform: uppercase;
-      }
-      .game-extra-stats {
-        font-size: 12px;
-        font-weight: 600;
-        color: rgba(255, 255, 255, 0.9);
-        text-shadow: 0 1px 6px rgba(0, 0, 0, 0.95);
-      }
-      .game-last-play {
-        font-size: 11px;
-        font-weight: 500;
-        color: rgba(255, 255, 255, 0.75);
-        max-width: 260px;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
-      }
+    style:
+      .: |
+        ha-card {
+          contain: content !important;
+          background: transparent !important;
+          border: none !important;
+          box-shadow: none !important;
+          padding: 0 !important;
+          margin: 0 0 10px 0 !important;
+          border-radius: 20px !important;
+          overflow: hidden !important;
+        }
+        ha-markdown {
+          padding: 0 !important;
+        }
+      ha-markdown $: |
+        {% set mode = states('sensor.theater_mode') %}
+        {% set rgb = {
+          'game':   ['76, 175, 80',  '27, 94, 32',  '129, 199, 132'],
+          'music':  ['30, 215, 96',  '15, 100, 45', '30, 215, 96'],
+          'sports': ['0, 170, 35',   '0, 95, 20',   '50, 205, 50'],
+        }.get(mode, ['33, 150, 243', '13, 71, 161', '66, 165, 245']) %}
+        article {
+          position: relative;
+          width: 100%;
+          min-height: 320px;
+          height: 320px;
+          border-radius: 20px;
+          overflow: hidden;
+          box-shadow: 0 14px 36px rgba(0, 0, 0, 0.9), 0 0 28px rgba({{ rgb[0] }}, 0.45);
+          border: 1.5px solid rgba({{ rgb[2] }}, 0.65);
+          background: linear-gradient(90deg, #0b0f19 0%, #151c2e 50%, #0b0f19 100%);
+          background-size: 200% 100%;
+          animation: marqueeSkeleton 2.5s linear 4;
+        }
+        article:not(:has(> aside)) {
+          animation: none;
+          background: linear-gradient(135deg, rgba({{ rgb[1] }}, 0.6) 0%, #0b0f19 70%);
+        }
+        @keyframes marqueeSkeleton {
+          0% { background-position: 200% 0; }
+          100% { background-position: -200% 0; }
+        }
+        article > aside {
+          position: absolute;
+          inset: 0;
+        }
+        article > aside img {
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+          display: block;
+          filter: blur(14px) brightness(0.40);
+          transform: scale(1.08);
+        }
+        /* Dark layer over the backdrop so the text stays readable. */
+        article::before {
+          content: "";
+          z-index: 1;
+          position: absolute;
+          inset: 0;
+          background: linear-gradient(135deg, rgba(0, 0, 0, 0.8) 0%, rgba(5, 7, 12, 0.5) 50%, rgba(0, 0, 0, 0.85) 100%);
+          pointer-events: none;
+        }
+        article > section {
+          position: absolute;
+          inset: 0;
+          display: flex;
+          align-items: center;
+          padding: 20px 24px;
+          gap: 22px;
+          z-index: 2;
+        }
+        article > section > figure {
+          margin: 0;
+          flex-shrink: 0;
+          height: 275px;
+          width: 185px;
+          border-radius: 16px;
+          overflow: hidden;
+          box-shadow: 0 16px 36px rgba(0, 0, 0, 0.95), 0 0 24px rgba({{ rgb[0] }}, 0.55);
+          border: 1.5px solid rgba({{ rgb[2] }}, 0.85);
+          background: #000000;
+        }
+        article > section > figure img {
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+          display: block;
+        }
+        article > section > div {
+          align-items: flex-start;
+          flex: 1;
+          min-width: 0;
+          display: flex;
+          flex-direction: column;
+          justify-content: center;
+          gap: 10px;
+        }
+        article > header {
+          position: absolute;
+          top: 14px;
+          left: 14px;
+          z-index: 3;
+        }
+        article > header mark, article > section mark {
+          display: inline-block;
+          padding: 4px 10px;
+          border-radius: 8px;
+          background: rgba(0, 0, 0, 0.7);
+          backdrop-filter: blur(8px);
+          border: 1px solid rgba({{ rgb[2] }}, 0.8);
+          color: #ffffff;
+          font-size: 11px;
+          font-weight: 800;
+          letter-spacing: 1.2px;
+          text-transform: uppercase;
+          box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+        }
+        h2 {
+          margin: 0;
+          font-size: 1.75rem;
+          font-weight: 900;
+          color: #ffffff;
+          text-shadow: 0 2px 14px rgba(0, 0, 0, 0.98);
+          line-height: 1.15;
+          letter-spacing: -0.02em;
+          display: -webkit-box;
+          -webkit-line-clamp: 2;
+          -webkit-box-orient: vertical;
+          overflow: hidden;
+        }
+        h3 {
+          margin: 0;
+          font-size: 1.05rem;
+          font-weight: 600;
+          color: rgba(255, 255, 255, 0.9);
+          text-shadow: 0 1px 8px rgba(0, 0, 0, 0.95);
+          display: -webkit-box;
+          -webkit-line-clamp: 2;
+          -webkit-box-orient: vertical;
+          overflow: hidden;
+        }
+        article > footer {
+          position: absolute;
+          inset: 0;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          padding: 30px 24px 16px 24px;
+          z-index: 2;
+        }
+        footer figure {
+          margin: 0;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          gap: 8px;
+          width: 80px;
+        }
+        footer figure img {
+          width: 74px;
+          height: 74px;
+          object-fit: contain;
+          filter: drop-shadow(0 4px 14px rgba(0, 0, 0, 0.9));
+        }
+        footer figure b {
+          width: 70px;
+          height: 70px;
+          border-radius: 50%;
+          background: rgba(255, 255, 255, 0.12);
+          border: 2px solid rgba(255, 255, 255, 0.35);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-size: 18px;
+          font-weight: 900;
+          color: #ffffff;
+        }
+        footer figcaption {
+          font-size: 13px;
+          font-weight: 800;
+          letter-spacing: 1.5px;
+          color: #ffffff;
+          text-shadow: 0 2px 8px rgba(0,0,0,0.95);
+        }
+        footer section {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          gap: 6px;
+          text-align: center;
+        }
+        footer h1 {
+          margin: 0;
+          font-size: min(2.8rem, 9vw); /* three-digit scores fit on a phone */
+          white-space: nowrap;
+          font-weight: 900;
+          font-family: monospace;
+          color: #ffffff;
+          letter-spacing: 1px;
+          text-shadow: 0 4px 18px rgba(0, 0, 0, 0.98);
+          line-height: 1;
+        }
+        footer h1 span {
+          color: rgba(255, 255, 255, 0.45);
+          margin: 0 6px;
+        }
+        footer mark {
+          display: inline-block;
+          padding: 3px 12px;
+          border-radius: 20px;
+          background: rgba(0, 170, 35, 0.4);
+          border: 1px solid rgba(0, 200, 45, 0.7);
+          font-size: 11px;
+          font-weight: 800;
+          letter-spacing: 1px;
+          color: #a7f3d0;
+          text-transform: uppercase;
+        }
+        footer small {
+          font-size: 12px;
+          font-weight: 600;
+          color: rgba(255, 255, 255, 0.9);
+          text-shadow: 0 1px 6px rgba(0, 0, 0, 0.95);
+        }
+        footer em {
+          display: block;
+          font-style: normal;
+          font-size: 11px;
+          font-weight: 500;
+          color: rgba(255, 255, 255, 0.75);
+          max-width: 260px;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
+        }

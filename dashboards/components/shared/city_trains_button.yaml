@@ -22,6 +22,8 @@ grid_options:
   rows: 1
 card_mod:
   style: |
+    /* No top/bottom padding: the card is one fixed row and Mushroom adds its own,
+       so any more cuts off the second line. */
     ha-card {
-      padding: 10px 16px !important;
+      padding: 0 16px !important;
     }

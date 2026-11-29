@@ -58,7 +58,7 @@
         and WINDOW_TEMP_MIN <= temp <= WINDOW_TEMP_MAX and dew < WINDOW_DEW_MAX
         and rain_soon < WINDOW_RAIN_MAX
         and WINDOW_HOURS[0] <= now().hour < WINDOW_HOURS[1] -%}
-<span class="chip"><ha-icon icon="mdi:window-open-variant"></ha-icon> Nice out: open the windows</span>
+<span><ha-icon icon="mdi:window-open-variant"></ha-icon> Nice out: open the windows</span>
   {%- endif -%}
   {%- set ns = namespace(when=none, peak=0) -%}
   {%- for h in hourly[:12] -%}
@@ -69,7 +69,7 @@
   {%- endfor -%}
   {%- if ns.when is not none -%}
     {%- set when = ns.when -%}
-<span class="chip"><ha-icon icon="mdi:weather-windy"></ha-icon> Windy {{ when }} · up to {{ ns.peak }} mph</span>
+<span><ha-icon icon="mdi:weather-windy"></ha-icon> Windy {{ when }} · up to {{ ns.peak }} mph</span>
   {%- endif -%}
 {%- endmacro -%}
 
@@ -121,10 +121,11 @@
 {%- endmacro -%}
 
 {#- Attention chips for the top of Home and the kitchen page (sensor.house_attention).
-    The card styles .chip (dashboards/components/shared/attention.yaml). -#}
+    The markdown card strips class attributes, so the card styles them by tag:
+    every span is a chip (dashboards/components/shared/attention.yaml). -#}
 {%- macro attention_chips() -%}
   {%- for i in state_attr('sensor.house_attention', 'items') or [] -%}
-<span class="chip"><ha-icon icon="{{ i.icon }}"></ha-icon> {{ i.text }}</span>
+<span><ha-icon icon="{{ i.icon }}"></ha-icon> {{ i.text }}</span>
   {%- endfor -%}
 {%- endmacro -%}
 
@@ -136,6 +137,9 @@
   {%- set hi = state_attr('sensor.kitchen_weather', 'today_hi') -%}
   {%- set lo = state_attr('sensor.kitchen_weather', 'tonight_lo') -%}
   {%- set temp = state_attr(WX, 'temperature') -%}
+  {#- Today's high is never shown below the temperature right now. -#}
+  {%- set now_temp = temp | round(0) | int if temp is number else none -%}
+  {%- if hi is number and now_temp is not none %}{% set hi = [hi, now_temp] | max %}{% endif -%}
   {%- set cond = states(WX) -%}
   {%- set night = is_state('sun.sun', 'below_horizon') -%}
   {%- set now_pop = hourly[0].rain if hourly else 0 -%}
@@ -182,7 +186,7 @@
 <table>
 <tr>{% for d in daily %}<td>{{ 'Today' if loop.first and d.day == now().strftime('%a') else d.day }}</td>{% endfor %}</tr>
 <tr>{% for d in daily %}<td><ha-icon icon="{{ wx_icon(d.cond, d.rain) }}"></ha-icon></td>{% endfor %}</tr>
-<tr>{% for d in daily %}<td><b>{{ d.hi }}°</b>{% if d.lo is not none %}<br><small>{{ d.lo }}°</small>{% endif %}</td>{% endfor %}</tr>
+<tr>{% for d in daily %}{% set is_today = loop.first and d.day == now().strftime('%a') %}<td><b>{{ [d.hi, now_temp] | max if is_today and d.hi is number and now_temp is not none else d.hi }}°</b>{% if d.lo is not none %}<br><small>{{ d.lo }}°</small>{% endif %}</td>{% endfor %}</tr>
 </table>
 {% endif %}
 {%- endmacro -%}

@@ -46,8 +46,7 @@ cards:
           perform_action: pyscript.play_music
           haptic: light
       - type: template
-        icon: mdi:power
-        content: "Off"
+        icon: mdi:power  # no label, so the row fits on one line
         icon_color: red
         tap_action:
           action: perform-action
@@ -57,19 +56,31 @@ cards:
           haptic: medium
 
   # --- 2. Directional Touch D-Pad (Up, Down, Left, Right, OK) ---
+  #     Each group below has the same 12px gaps and 16px of extra space above it.
   - type: grid
-    square: true
+    square: false
     columns: 3
+    card_mod:
+      style: |
+        #root { gap: 12px !important; margin-top: 16px !important; }
     cards:
       - type: custom:decluttering-card
-        template: spacer_card
+        template: remote_dpad_button
+        variables:
+          - icon: mdi:arrow-left
+          - command: BACK
+          - radius: 20px
       - type: custom:decluttering-card
         template: remote_dpad_button
         variables:
           - icon: mdi:arrow-up-bold
           - command: DPAD_UP
       - type: custom:decluttering-card
-        template: spacer_card
+        template: remote_dpad_button
+        variables:
+          - icon: mdi:home-outline
+          - command: HOME
+          - radius: 20px
       - type: custom:decluttering-card
         template: remote_dpad_button
         variables:
@@ -77,7 +88,7 @@ cards:
           - command: DPAD_LEFT
       - type: custom:mushroom-template-card
         icon: mdi:circle
-        icon_color: green
+        icon_color: blue
         layout: vertical
         tap_action:
           action: perform-action
@@ -99,10 +110,10 @@ cards:
         card_mod:
           style: |
             ha-card {
-              background: linear-gradient(135deg, rgba(76, 175, 80, 0.35), rgba(27, 94, 32, 0.2)) !important;
-              border: 1.5px solid rgba(76, 175, 80, 0.65) !important;
-              border-radius: 50%;
-              box-shadow: 0 4px 16px rgba(76, 175, 80, 0.3);
+              background: rgba(33, 150, 243, 0.2) !important;
+              border: 1px solid rgba(33, 150, 243, 0.5) !important;
+              border-radius: 24px;
+              height: 68px !important;
             }
             ha-card:active { transform: scale(0.90); }
       - type: custom:decluttering-card
@@ -111,57 +122,47 @@ cards:
           - icon: mdi:arrow-right-bold
           - command: DPAD_RIGHT
       - type: custom:decluttering-card
-        template: remote_dpad_button
-        variables:
-          - icon: mdi:arrow-left
-          - icon_color: amber
-          - command: BACK
-          - radius: 20px
+        template: spacer_card
       - type: custom:decluttering-card
         template: remote_dpad_button
         variables:
           - icon: mdi:arrow-down-bold
           - command: DPAD_DOWN
       - type: custom:decluttering-card
-        template: remote_dpad_button
-        variables:
-          - icon: mdi:home-outline
-          - command: HOME
-          - radius: 20px
+        template: spacer_card
 
   # --- 3. Unified Media Transport Controls ---
   - type: horizontal-stack
+    card_mod:
+      style: |
+        #root { gap: 12px !important; margin-top: 16px !important; }
+        #root > * { margin: 0 !important; }
     cards:
       - type: custom:decluttering-card
         template: remote_transport_button
         variables:
           - icon: mdi:skip-previous
-          - icon_color: purple
           - action: pyscript.theater_media_previous
-          - bg_color: "rgba(255, 255, 255, 0.05)"
-          - border_color: "rgba(255, 255, 255, 0.1)"
           - haptic: light
       - type: custom:decluttering-card
         template: remote_transport_button
         variables:
           - icon: mdi:play-pause
-          - icon_color: green
           - action: pyscript.theater_media_play_pause
-          - bg_color: "rgba(76, 175, 80, 0.18)"
-          - border_color: "rgba(76, 175, 80, 0.45)"
           - haptic: medium
       - type: custom:decluttering-card
         template: remote_transport_button
         variables:
           - icon: mdi:skip-next
-          - icon_color: purple
           - action: pyscript.theater_media_next
-          - bg_color: "rgba(255, 255, 255, 0.05)"
-          - border_color: "rgba(255, 255, 255, 0.1)"
           - haptic: light
 
   # --- 4. Direct App Launching & Deep-Linking Dock ---
   - type: horizontal-stack
+    card_mod:
+      style: |
+        #root { gap: 6px !important; margin-top: 16px !important; }
+        #root > * { margin: 0 !important; }
     cards:
       - type: custom:decluttering-card
         template: remote_app_button
@@ -170,8 +171,6 @@ cards:
           - primary: Stremio
           - icon_color: purple
           - app: stremio
-          - bg_color: "rgba(156, 39, 176, 0.18)"
-          - border_color: "rgba(156, 39, 176, 0.45)"
       - type: custom:decluttering-card
         template: remote_app_button
         variables:
@@ -179,8 +178,6 @@ cards:
           - primary: Live TV
           - icon_color: teal
           - app: hdhomerun
-          - bg_color: "rgba(0, 150, 136, 0.18)"
-          - border_color: "rgba(0, 150, 136, 0.45)"
       - type: custom:decluttering-card
         template: remote_app_button
         variables:
@@ -188,8 +185,6 @@ cards:
           - primary: YouTube
           - icon_color: red
           - app: youtube
-          - bg_color: "rgba(244, 67, 54, 0.18)"
-          - border_color: "rgba(244, 67, 54, 0.45)"
       - type: custom:decluttering-card
         template: remote_app_button
         variables:
@@ -197,8 +192,6 @@ cards:
           - primary: Spotify
           - icon_color: green
           - app: spotify
-          - bg_color: "rgba(76, 175, 80, 0.18)"
-          - border_color: "rgba(76, 175, 80, 0.45)"
       - type: custom:decluttering-card
         template: remote_app_button
         variables:
@@ -206,18 +199,17 @@ cards:
           - primary: Batocera
           - icon_color: amber
           - app: batocera
-          - bg_color: "rgba(255, 193, 7, 0.18)"
-          - border_color: "rgba(255, 193, 7, 0.45)"
 
   # --- 4B. Yamaha RX-V673 DSP Sound Profile Selector ---
   #     Active mode is highlighted via the receiver's sound_mode attribute.
   - type: custom:mushroom-chips-card
     alignment: justify
+    card_mod:
+      style: |
+        ha-card { margin: 16px 0 !important; }
     chips:
       - type: template
-        icon: mdi:surround-sound
         content: Standard
-        icon_color: blue
         tap_action:
           action: perform-action
           perform_action: media_player.select_sound_mode
@@ -234,9 +226,7 @@ cards:
               border: {{ '1.5px solid rgba(255, 255, 255, 0.8)' if on else '1px solid transparent' }} !important;
             }
       - type: template
-        icon: mdi:account-voice
         content: Decoder
-        icon_color: cyan
         tap_action:
           action: perform-action
           perform_action: media_player.select_sound_mode
@@ -253,9 +243,7 @@ cards:
               border: {{ '1.5px solid rgba(255, 255, 255, 0.8)' if on else '1px solid transparent' }} !important;
             }
       - type: template
-        icon: mdi:stadium
         content: Sports
-        icon_color: green
         tap_action:
           action: perform-action
           perform_action: media_player.select_sound_mode
@@ -272,9 +260,7 @@ cards:
               border: {{ '1.5px solid rgba(255, 255, 255, 0.8)' if on else '1px solid transparent' }} !important;
             }
       - type: template
-        icon: mdi:speaker-multiple
         content: 7ch Stereo
-        icon_color: purple
         tap_action:
           action: perform-action
           perform_action: media_player.select_sound_mode
@@ -291,9 +277,7 @@ cards:
               border: {{ '1.5px solid rgba(255, 255, 255, 0.8)' if on else '1px solid transparent' }} !important;
             }
       - type: template
-        icon: mdi:music-circle
         content: Straight
-        icon_color: amber
         tap_action:
           action: perform-action
           perform_action: media_player.select_sound_mode

@@ -5,6 +5,9 @@ views:
   - title: Basement
     path: basement
     icon: mdi:home-floor-b
+    # Same backdrop as the House Glass pages. The full theme would restyle the
+    # Bubble sliders and pop-ups here, so only its background is shared.
+    background: "center / cover no-repeat fixed url('https://cdn.jsdelivr.net/gh/wessamlauf/homeassistant-frosted-glass-themes@refs/heads/main/themes/frosted-glass-dark-background.jpg')"
     type: sections
     max_columns: 2
     sections:

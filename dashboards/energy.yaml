@@ -7,9 +7,35 @@ views:
   - title: Energy
     path: energy
     icon: mdi:lightning-bolt
+    theme: House Glass  # see scripts/build_house_theme.py
     type: sections
     max_columns: 2
     sections:
+      # Top navigation row, same as the other dashboards
+      - type: grid
+        column_span: 2
+        cards:
+          - type: custom:mushroom-chips-card
+            alignment: start
+            card_mod:
+              style: |
+                ha-card {
+                  --chip-height: 42px;
+                  --chip-icon-size: 20px;
+                }
+            chips:
+              - type: template
+                icon: mdi:arrow-left
+                content: Home
+                icon_color: blue
+                tap_action:
+                  action: navigate
+                  navigation_path: /dashboard-home/home
+                  haptic: light
+                card_mod:
+                  class: glass-chip
+                  style: "ha-card { --tile-rgb: 33, 150, 243; }"
+
       # Electric + gas together. Only dollars add up (kWh and CCF are
       # different units), so this section is all cost.
       - type: grid
@@ -31,6 +57,14 @@ views:
               | Bill so far | ${{ '%.2f' % elec_bill }} | ${{ '%.2f' % gas_bill }} | **${{ '%.2f' % (elec_bill + gas_bill) }}** |
               | Forecast | ${{ '%.0f' % elec_forecast }} | ${{ '%.0f' % gas_forecast }} | **${{ '%.0f' % (elec_forecast + gas_forecast) }}** |
               | Typical month | ${{ '%.0f' % elec_typical }} | ${{ '%.0f' % gas_typical }} | **${{ '%.0f' % (elec_typical + gas_typical) }}** |
+            card_mod:
+              style:
+                # The table sits inside ha-markdown's shadow root.
+                ha-markdown $: |
+                  table { width: 100%; border-collapse: collapse; }
+                  th, td { border: none !important; padding: 8px 0 !important; }
+                  th:not(:first-child), td:not(:first-child) { text-align: right !important; }
+                  tbody td { border-top: 1px solid rgba(255, 255, 255, 0.08) !important; }
             grid_options:
               columns: full
           - type: statistics-graph
@@ -89,30 +123,6 @@ views:
             hide_legend: true
             grid_options:
               columns: full
-          - type: statistics-graph
-            title: Daily cost
-            entities:
-              - entity: !include private/peco_elec_cost.yaml
-                name: Cost
-            chart_type: bar
-            period: day
-            stat_types: [change]
-            days_to_show: 30
-            hide_legend: true
-            grid_options:
-              columns: full
-          - type: statistics-graph
-            title: Monthly cost
-            entities:
-              - entity: !include private/peco_elec_cost.yaml
-                name: Cost
-            chart_type: bar
-            period: month
-            stat_types: [change]
-            days_to_show: 365
-            hide_legend: true
-            grid_options:
-              columns: full
 
       - type: grid
         cards:
@@ -140,30 +150,6 @@ views:
             period: day
             stat_types: [change]
             days_to_show: 30
-            hide_legend: true
-            grid_options:
-              columns: full
-          - type: statistics-graph
-            title: Daily cost
-            entities:
-              - entity: !include private/peco_gas_cost.yaml
-                name: Cost
-            chart_type: bar
-            period: day
-            stat_types: [change]
-            days_to_show: 30
-            hide_legend: true
-            grid_options:
-              columns: full
-          - type: statistics-graph
-            title: Monthly cost
-            entities:
-              - entity: !include private/peco_gas_cost.yaml
-                name: Cost
-            chart_type: bar
-            period: month
-            stat_types: [change]
-            days_to_show: 365
             hide_legend: true
             grid_options:
               columns: full
