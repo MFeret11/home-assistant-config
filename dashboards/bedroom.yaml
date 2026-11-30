@@ -55,7 +55,7 @@ views:
             icon: mdi:bed-double-outline
             show_brightness_control: true
             show_color_control: false
-            collapsible_controls: false
+            collapsible_controls: true
             layout: horizontal
             tap_action:
               action: toggle
@@ -151,14 +151,15 @@ views:
                   class: glass-tile tall
                   style: |
                     ha-card { --tile-rgb: 244, 67, 54; --tile-on: 0.3; }
-          # Each lamp as a full-width row, like the Both lamps card.
+          # Each lamp as a full-width row, like the Both lamps card. Sliders show
+          # only while a lamp is on (an empty track looked like a broken card).
           - type: custom:mushroom-light-card
             entity: light.bedroom_lamp_1
             name: Reading Light
             icon: mdi:lamp
             show_brightness_control: true
             show_color_temp_control: false
-            collapsible_controls: false
+            collapsible_controls: true
             layout: horizontal
             tap_action:
               action: toggle
@@ -177,7 +178,7 @@ views:
             icon: mdi:lamp
             show_brightness_control: true
             show_color_temp_control: false
-            collapsible_controls: false
+            collapsible_controls: true
             layout: horizontal
             tap_action:
               action: toggle

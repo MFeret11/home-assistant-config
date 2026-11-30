@@ -52,11 +52,14 @@ views:
               {% set gas_forecast = states('sensor.whole_house_peco_gas_current_bill_gas_forecasted_cost') | float(0) %}
               {% set elec_typical = states('sensor.whole_house_peco_electric_typical_monthly_electric_cost') | float(0) %}
               {% set gas_typical = states('sensor.whole_house_peco_gas_typical_monthly_gas_cost') | float(0) %}
+              {% set elec_used = states('sensor.whole_house_peco_electric_current_bill_electric_usage_to_date') | float(0) %}
+              {% set gas_used = states('sensor.whole_house_peco_gas_current_bill_gas_usage_to_date') | float(0) %}
               | | Electric | Gas | **Total** |
               |:--|--:|--:|--:|
               | Bill so far | ${{ '%.2f' % elec_bill }} | ${{ '%.2f' % gas_bill }} | **${{ '%.2f' % (elec_bill + gas_bill) }}** |
               | Forecast | ${{ '%.0f' % elec_forecast }} | ${{ '%.0f' % gas_forecast }} | **${{ '%.0f' % (elec_forecast + gas_forecast) }}** |
               | Typical month | ${{ '%.0f' % elec_typical }} | ${{ '%.0f' % gas_typical }} | **${{ '%.0f' % (elec_typical + gas_typical) }}** |
+              | Used so far | {{ '%.0f' % elec_used }} kWh | {{ '%.0f' % gas_used }} CCF | |
             card_mod:
               style:
                 # The table sits inside ha-markdown's shadow root.
@@ -99,18 +102,6 @@ views:
           - type: heading
             heading: Electric
             icon: mdi:lightning-bolt
-          - type: tile
-            entity: sensor.whole_house_peco_electric_current_bill_electric_cost_to_date
-            name: Bill so far
-          - type: tile
-            entity: sensor.whole_house_peco_electric_current_bill_electric_forecasted_cost
-            name: Forecast
-          - type: tile
-            entity: sensor.whole_house_peco_electric_current_bill_electric_usage_to_date
-            name: Used so far
-          - type: tile
-            entity: sensor.whole_house_peco_electric_typical_monthly_electric_cost
-            name: Typical month
           - type: statistics-graph
             title: Daily use (kWh)
             entities:
@@ -129,18 +120,6 @@ views:
           - type: heading
             heading: Gas
             icon: mdi:fire
-          - type: tile
-            entity: sensor.whole_house_peco_gas_current_bill_gas_cost_to_date
-            name: Bill so far
-          - type: tile
-            entity: sensor.whole_house_peco_gas_current_bill_gas_forecasted_cost
-            name: Forecast
-          - type: tile
-            entity: sensor.whole_house_peco_gas_current_bill_gas_usage_to_date
-            name: Used so far
-          - type: tile
-            entity: sensor.whole_house_peco_gas_typical_monthly_gas_cost
-            name: Typical month
           - type: statistics-graph
             title: Daily use (CCF)
             entities:

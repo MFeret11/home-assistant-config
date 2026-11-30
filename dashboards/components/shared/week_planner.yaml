@@ -26,7 +26,7 @@ showLegend: true
 combineSimilarEvents: true
 maxDayEvents: 3
 texts:
-  noEvents: "–"
+  noEvents: "Free"
 # Column count goes by the card's own width. On the tablet the card is under
 # 640 px wide, which without extraSmall meant one day per row and a week that
 # ran off the screen.
@@ -56,4 +56,10 @@ card_mod:
       border-radius: 12px;
     }
     .event.past { opacity: 0.4; }
+    /* A day with nothing on is a quiet "Free", not an empty box. */
+    .container .day .events .none {
+      background: none !important;
+      padding: 2px 0 !important;
+      opacity: 0.45;
+    }
     .day .date .number { font-size: 2.2em !important; line-height: 1 !important; }
