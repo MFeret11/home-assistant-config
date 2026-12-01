@@ -198,6 +198,7 @@ import theater
 import theater_art
 import basement
 import team_lights
+import onn_playback
 import watchdog
 import interlocks
 
@@ -442,6 +443,91 @@ def test_adb_player_drives_movie_lighting():
         for c in spy.calls
     ), "FAIL: ADB paused did not apply the glow!"
     print("  ✓ [Core] test_adb_player_drives_movie_lighting PASSED")
+
+
+def test_simulated_movie_night_with_onn_poller():
+    """A movie night with no hardware: the ADB player is stuck on 'off' (the androidtv
+    bug), and the Onn's media-session answers, as onn_playback.py gets them from
+    androidtv.adb_command, go playing -> paused -> playing -> theater off. The lights
+    must follow the poller: blackout, pause glow, blackout, and the sensor ends 'off'."""
+    setup_clean_environment()
+    stremio = "com.stremio.one"
+    state.set("input_select.basement_lighting_mode", "Movie Mode")
+    state.set("binary_sensor.theater_in_use", "on")
+    state.set("sensor.theater_mode", "movie")
+    state.set("media_player.onn_pro", "on", {"app_id": stremio})
+    state.set("media_player.theater_onn_pro_adb", "off")  # the bug the poller works around
+    answers = [f"P {stremio}\nA true\nS 3", f"P {stremio}\nA true\nS 2",
+               f"P {stremio}\nA true\nS 3"]
+    seen = []
+
+    class FakeService:
+        @staticmethod
+        def call(domain, name, return_response=False, **kwargs):
+            assert (domain, name) == ("androidtv", "adb_command")
+            return {kwargs["entity_id"]: {"adb_response": answers[len(seen)]}}
+
+    def dimmer_glow():
+        return any(c["service"] == "turn_on" and c["kwargs"].get("entity_id") == "light.theater_dimmer"
+                   and c["kwargs"].get("brightness_pct") == basement.GLOW_PCT for c in spy.calls)
+
+    def dimmer_off():
+        return spy.was_called("light", "turn_off", "light.theater_dimmer")
+
+    def each_poll(seconds):
+        if seconds != onn_playback.POLL_S:
+            return  # a sleep inside the lighting code
+        mock_task.sleep_hook = None
+        basement.theater_lighting_sync(var_name=onn_playback.ONN_PLAYBACK)  # the sensor's trigger
+        mock_task.run_deferred_tasks()
+        seen.append((state.get("sensor.theater_onn_playback"), dimmer_off(), dimmer_glow()))
+        spy.clear()
+        if len(seen) == len(answers):
+            state.set("binary_sensor.theater_in_use", "off")  # movie over
+        mock_task.sleep_hook = each_poll
+
+    onn_playback.service = FakeService
+    mock_task.sleep_hook = each_poll
+    try:
+        onn_playback.onn_playback_poller()
+    finally:
+        del onn_playback.service  # back to the shared mock
+        mock_task.sleep_hook = None
+    assert [s[0] for s in seen] == ["playing", "paused", "playing"], f"FAIL: sensor didn't follow the Onn: {seen}"
+    assert seen[0][1] and not seen[0][2], f"FAIL: playing didn't black out: {seen[0]}"
+    assert seen[1][2], f"FAIL: paused didn't glow: {seen[1]}"
+    assert seen[2][1] and not seen[2][2], f"FAIL: playing again didn't black out: {seen[2]}"
+    assert state.get("sensor.theater_onn_playback") == "off", "FAIL: sensor not off after the movie!"
+    print("  ✓ [Core] test_simulated_movie_night_with_onn_poller PASSED")
+
+
+def test_onn_poller_falls_back_when_onn_has_no_answer():
+    """No usable answer (app without a media session, or ADB down) leaves 'unknown',
+    and the lighting uses the ADB player as before."""
+    setup_clean_environment()
+    state.set("binary_sensor.theater_in_use", "on")
+    state.set("media_player.onn_pro", "on", {"app_id": "com.silicondust.view"})
+    state.set("media_player.theater_onn_pro_adb", "playing")
+
+    class FakeService:
+        @staticmethod
+        def call(domain, name, return_response=False, **kwargs):
+            return {kwargs["entity_id"]: {"adb_response": "P com.stremio.one\nA true\nS 3"}}
+
+    onn_playback.service = FakeService
+    try:
+        assert onn_playback.read_playback() == "unknown"
+        state.set("media_player.theater_onn_pro_adb", "unavailable")
+        assert onn_playback.read_playback() == "unknown"
+        state.set("media_player.onn_pro", "off")
+        assert onn_playback.read_playback() == "off"
+    finally:
+        del onn_playback.service  # back to the shared mock
+    state.set("media_player.theater_onn_pro_adb", "playing")
+    state.set("sensor.theater_onn_playback", "unknown")
+    state.set("media_player.onn_pro", "on")
+    assert basement.get_media_state() == "playing", "FAIL: lighting didn't fall back to the ADB player!"
+    print("  ✓ [Core] test_onn_poller_falls_back_when_onn_has_no_answer PASSED")
 
 
 def test_stair_stealth_red_in_movie_mode():
@@ -4653,6 +4739,8 @@ if __name__ == "__main__":
         test_movie_intermission_glow,
         test_adb_off_blip_does_not_flash_glow_mid_movie,
         test_adb_player_drives_movie_lighting,
+        test_simulated_movie_night_with_onn_poller,
+        test_onn_poller_falls_back_when_onn_has_no_answer,
         test_stair_stealth_red_in_movie_mode,
         test_stair_daily_driver_entry,
         test_stairs_stay_on_with_lit_room,
