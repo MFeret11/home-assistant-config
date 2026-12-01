@@ -29,47 +29,47 @@ content: >-
     {% set backup = c.get('backup_train_departure') %}
 
     {% if c.get('is_cancelled', false) %}
-      # ❌ RETURN TRAIN CANCELLED
+    # ❌ RETURN TRAIN CANCELLED
 
-      ### Train {{ c.get('origin_train') }} is cancelled · next train **{{ backup or 'check SEPTA' }}**
+    ### Train {{ c.get('origin_train') }} is cancelled · next train **{{ backup or 'check SEPTA' }}**
     {% elif c.get('connection_cancelled', false) %}
-      # ❌ CONNECTION CANCELLED
+    # ❌ CONNECTION CANCELLED
 
-      ### Train {{ c.get('connection_train') }} at {{ c.get('connection_station') }} is cancelled · next train **{{ backup or 'check SEPTA' }}**
+    ### Train {{ c.get('connection_train') }} at {{ c.get('connection_station') }} is cancelled · next train **{{ backup or 'check SEPTA' }}**
     {% elif c.get('planned_connection_cancelled', false) %}
-      # ❌ CONNECTION CANCELLED
+    # ❌ CONNECTION CANCELLED
 
-      ### Usual train {{ c.get('planned_connection_train') }} is cancelled · take train {{ c.get('connection_train') }} at {{ c.get('connection_actual_departure_time') }}
+    ### Usual train {{ c.get('planned_connection_train') }} is cancelled · take train {{ c.get('connection_train') }} at {{ c.get('connection_actual_departure_time') }}
     {% elif c.get('is_stalled', false) %}
-      # ⚠️ TRAIN STALLED
+    # ⚠️ TRAIN STALLED
 
-      ### Train {{ c.get('origin_train') }} stopped at {{ c.get('origin_current_stop') or 'its last stop' }} (~{{ c.get('stall_minutes', 0) }}m)
+    ### Train {{ c.get('origin_train') }} stopped at {{ c.get('origin_current_stop') or 'its last stop' }} (~{{ c.get('stall_minutes', 0) }}m)
     {% elif c.get('connection_is_stalled', false) %}
-      # ⚠️ CONNECTION STALLED
+    # ⚠️ CONNECTION STALLED
 
-      ### Train {{ c.get('connection_train') }} stopped at {{ c.get('connection_current_stop') or 'its last stop' }} (~{{ c.get('connection_stall_minutes', 0) }}m)
+    ### Train {{ c.get('connection_train') }} stopped at {{ c.get('connection_current_stop') or 'its last stop' }} (~{{ c.get('connection_stall_minutes', 0) }}m)
     {% elif c.get('origin_delay_unknown', false) or c.get('connection_delay_unknown', false) %}
-      # ⚠️ Status unclear
+    # ⚠️ Status unclear
 
-      ### SEPTA says "{{ c.get('origin_delay_text') if c.get('origin_delay_unknown', false) else c.get('connection_delay_text') }}" for train {{ c.get('origin_train') if c.get('origin_delay_unknown', false) else c.get('connection_train') }}. Check SEPTA.
+    ### SEPTA says "{{ c.get('origin_delay_text') if c.get('origin_delay_unknown', false) else c.get('connection_delay_text') }}" for train {{ c.get('origin_train') if c.get('origin_delay_unknown', false) else c.get('connection_train') }}. Check SEPTA.
     {% elif c.get('missed_connection', false) %}
-      # 🚨 MISSED CONNECTION
+    # 🚨 MISSED CONNECTION
 
-      ### Next connection: train {{ c.get('connection_train') }} at {{ c.get('connection_actual_departure_time') }}
+    ### Next connection: train {{ c.get('connection_train') }} at {{ c.get('connection_actual_departure_time') }}
     {% elif c.get('at_risk', false) %}
-      # ⚠️ Tight connection
+    # ⚠️ Tight connection
 
-      ### Train {{ c.get('connection_train') }} leaves {{ c.get('connection_station') }} at {{ c.get('connection_actual_departure_time') }}{{ track_str }}
+    ### Train {{ c.get('connection_train') }} leaves {{ c.get('connection_station') }} at {{ c.get('connection_actual_departure_time') }}{{ track_str }}
     {% elif delay >= 10 %}
-      # 🔴 Delayed {{ delay }} min
+    # 🔴 Delayed {{ delay }} min
     {% elif delay > 0 %}
-      # 🟡 Delayed {{ delay }} min
+    # 🟡 Delayed {{ delay }} min
     {% elif c.get('service_alerts') %}
-      # 🚨 Service alert
+    # 🚨 Service alert
 
-      ### SEPTA lists this train on time, but check the alert above
+    ### SEPTA lists this train on time, but check the alert above
     {% else %}
-      # 🟢 On Time
+    # 🟢 On Time
     {% endif %}
 
     {% if c.get('rider_on_train') %}

@@ -19,6 +19,7 @@
 # Timings and the reasons for them: docs/lighting.md.
 # ==============================================================================
 import time
+from datetime import datetime, timezone
 
 BOOT_TIMESTAMP = time.time()
 
@@ -139,6 +140,8 @@ PAINT_TASK = "basement_paint"
 CURRENT_PALETTE = NO_PALETTE
 LAST_DOOR_OPEN_TS = 0.0
 LAST_MOTION_BOTTOM_TS = 0.0
+# Until when the theater's dim stair glow is lighting someone's way (see _stairs_off_for_theater).
+STEALTH_STAIRS_UNTIL = 0.0
 LAST_MOTION_CLEAR_TS = 0.0
 # Any bottom-stairs activity, tracked in every mode (starts at boot so a restart never reads as "idle for hours").
 LAST_MOTION_SEEN_TS = BOOT_TIMESTAMP
@@ -484,7 +487,9 @@ def safe_nightly_social_reset():
 # ------------------------------------------------------------------------------
 def _trigger_stealth_red_stairs():
     """Fades stairs up to subtle 2% warm candlelight (2000K) for 60s during active theater sessions."""
+    global STEALTH_STAIRS_UNTIL
     task.unique("stair_red_timer")
+    STEALTH_STAIRS_UNTIL = time.time() + 60
     light.turn_on(
         entity_id=STAIRLIGHTS,
         color_temp_kelvin=2000,
@@ -579,7 +584,7 @@ def stair_door_opened(old_value=None):
         )
         task.unique("stair_peek_timer")
         task.sleep(180)
-        if safe_state_get(BOTTOM_STAIRS_MOTION) == "off" and not is_presence_locked():
+        if safe_state_get(BOTTOM_STAIRS_MOTION) == "off" and not is_presence_locked() and not _room_on():
             light.turn_off(entity_id=STAIRLIGHTS, transition=3)
     elif _sports_stairs():
         # Game day: team-green path light, off 5 min after the stairs go quiet.
@@ -597,9 +602,10 @@ def stair_door_opened(old_value=None):
 @state_trigger(f"{BOTTOM_STAIRS_MOTION} == 'on'")
 def motion_at_foot_of_stairs(old_value=None):
     """Motion at the foot of the stairs. Theater in use: dim warm stairs only. Daily
-    Driver: if the stairs are lit (someone came down), the room lights come on and
-    the stairs go off after 30 s; if not, the stairs come on for 45 s. Social Mode:
-    nothing, except the game-day stairs."""
+    Driver: with the room already lit, the stairs come on (if off) and stay on with it;
+    the room is left as it is. Room off and stairs lit (someone came down): the room
+    lights come on and the stairs stay on. Both off: the stairs come on for 45 s.
+    Social Mode: nothing, except the game-day stairs."""
     global LAST_MOTION_BOTTOM_TS, LAST_MOTION_SEEN_TS
     LAST_MOTION_SEEN_TS = time.time()
     if is_booting() or old_value != "off":
@@ -633,6 +639,13 @@ def motion_at_foot_of_stairs(old_value=None):
     task.unique("stair_timer")
     stair_state = safe_state_get(STAIRLIGHTS)
 
+    # Room already lit: the stairs stay on with it (2026-11-30). Don't touch the room,
+    # so a level or color set by hand isn't reset by someone walking past.
+    if _room_on():
+        if stair_state == "off":
+            _turn_on_circadian_direct(STAIRLIGHTS, transition=1)
+        return
+
     if stair_state == "on":
         _turn_on_circadian_direct(THEATER_DIMMER, transition=1)
         _turn_on_circadian_direct(MASTER_ZIGBEE_GROUP, transition=2)
@@ -644,9 +657,7 @@ def motion_at_foot_of_stairs(old_value=None):
             adapt_color=True,
             transition=2,
         )
-        task.sleep(30)
-        if get_lighting_mode() == MODE_DAILY and not is_presence_locked():
-            light.turn_off(entity_id=STAIRLIGHTS, transition=3)
+        # The stairs stay on: the room is lit now.
 
     elif stair_state == "off":
         _turn_on_circadian_direct(STAIRLIGHTS, transition=1)
@@ -659,7 +670,7 @@ def motion_at_foot_of_stairs(old_value=None):
             transition=2,
         )
         task.sleep(45)
-        if get_lighting_mode() == MODE_DAILY and not is_presence_locked():
+        if get_lighting_mode() == MODE_DAILY and not is_presence_locked() and not _room_on():
             light.turn_off(entity_id=STAIRLIGHTS, transition=3)
 
 
@@ -677,6 +688,24 @@ def _seconds_since_bottom_stairs_activity() -> float:
     if safe_state_get(BOTTOM_STAIRS_MOTION) == "on":
         return 0.0
     return max(0.0, time.time() - LAST_MOTION_SEEN_TS)
+
+
+def _room_on() -> bool:
+    """True while the room itself is lit (the cans or the Zigbee room lights). In Daily
+    Driver the stairs stay on as long as this is true."""
+    return safe_state_get(THEATER_DIMMER) == "on" or safe_state_get(MASTER_ZIGBEE_GROUP) == "on"
+
+
+def _stairs_off_for_theater():
+    """Theater in use: the stairs go dark, unless someone is on them (bottom-stairs motion
+    now, or the dim stair glow still lighting someone's way)."""
+    if (
+        safe_state_get(STAIRLIGHTS) != "on"
+        or safe_state_get(BOTTOM_STAIRS_MOTION) == "on"
+        or time.time() < STEALTH_STAIRS_UNTIL
+    ):
+        return
+    light.turn_off(entity_id=STAIRLIGHTS, transition=2)
 
 
 def _room_lights_off(transition):
@@ -914,6 +943,7 @@ def theater_lighting_sync(var_name=None, value=None, old_value=None):
     # Music: always full dark + bias, no glow state, no pause nuance
     if mode == "music":
         light.turn_off(entity_id=[THEATER_DIMMER, MASTER_ZIGBEE_GROUP], transition=2)
+        _stairs_off_for_theater()
         switch.turn_on(entity_id=BIAS_LIGHTS)
         return
 
@@ -930,6 +960,7 @@ def theater_lighting_sync(var_name=None, value=None, old_value=None):
     # SHOWTIME: active playback -> full blackout, bias on
     if actively_playing:
         light.turn_off(entity_id=[THEATER_DIMMER, MASTER_ZIGBEE_GROUP], transition=2)
+        _stairs_off_for_theater()
         switch.turn_on(entity_id=BIAS_LIGHTS)
         return
 
@@ -939,12 +970,14 @@ def theater_lighting_sync(var_name=None, value=None, old_value=None):
         if get_media_state() == "paused" and get_lighting_mode() != MODE_SOCIAL:
             _theater_glow()
             light.turn_off(entity_id=MASTER_ZIGBEE_GROUP, transition=2)
+            _stairs_off_for_theater()
             switch.turn_on(entity_id=BIAS_LIGHTS)
         return
 
     # PRE-SHOW, MENUS, IDLE (game not yet playing): subtle glow, whole basement dark
     _theater_glow()
     light.turn_off(entity_id=MASTER_ZIGBEE_GROUP, transition=2)
+    _stairs_off_for_theater()
     switch.turn_on(entity_id=BIAS_LIGHTS)
 
 
@@ -1094,23 +1127,37 @@ def update_basement_lights_active(**kwargs):
 # rebooted). HA restarts and pyscript reloads also fire "startup" but leave
 # host uptime high, so they skip the sweep.
 POWER_RESTORE_BOOT_WINDOW_S = 900
+# System Monitor's "Uptime" sensor holds the host's last boot time (the Pi's, even inside Docker).
+HOST_LAST_BOOT = "sensor.system_monitor_uptime"
+# Right after a boot, give System Monitor this long to report before reading it.
+POWER_RESTORE_SETTLE_S = 45
 
 
 def _host_uptime_s():
-    """Host uptime in seconds (/proc/uptime is the Pi's, even inside Docker), or None."""
+    """Host uptime in seconds from System Monitor's last boot time, or None if unknown.
+    It used to read /proc/uptime, which pyscript can't open: it always came back None,
+    so every reload of this file ran the sweep (lights cut on people 2026-11-27 and
+    2026-11-30)."""
     try:
-        with open("/proc/uptime") as f:
-            return float(f.read().split()[0])
-    except Exception:
+        booted = datetime.fromisoformat(str(safe_state_get(HOST_LAST_BOOT)))
+    except (TypeError, ValueError):
         return None
+    if booted.tzinfo is None:
+        return None
+    return (datetime.now(timezone.utc) - booted).total_seconds()
 
 
 @time_trigger("startup")
 def power_restoration_on_boot():
     """At startup, run the power-cut sweep only if the Pi itself just booted (interlock
-    4)."""
+    4). If the uptime can't be read, skip: a reload is far likelier than a power cut,
+    and a wrong sweep cuts the lights on whoever is downstairs."""
+    task.sleep(POWER_RESTORE_SETTLE_S)
     uptime = _host_uptime_s()
-    if uptime is not None and uptime > POWER_RESTORE_BOOT_WINDOW_S:
+    if uptime is None:
+        log.warning("[PowerRestore] Host uptime unknown; skipping the sweep.")
+        return
+    if uptime > POWER_RESTORE_BOOT_WINDOW_S:
         log.info(f"[PowerRestore] Host up {int(uptime)}s; HA restart or reload, not a power cut. Skipping sweep.")
         return
     post_power_restoration_sweep()
@@ -1530,8 +1577,8 @@ def delete_theme():
 
 @service
 def mood_reset_normal():
-    """Back to normal: no palette, Daily Driver, Adaptive Lighting on and applied,
-    stairs off."""
+    """Back to normal: no palette, Daily Driver, Adaptive Lighting on and applied.
+    The stairs go off only if the room is off too (they stay on with a lit room)."""
     global CURRENT_PALETTE
     CURRENT_PALETTE = NO_PALETTE
     _publish_palette_sensor(NO_PALETTE)
@@ -1547,7 +1594,8 @@ def mood_reset_normal():
         adapt_color=True,
         transition=2,
     )
-    light.turn_off(entity_id=STAIRLIGHTS, transition=3)
+    if not _room_on():
+        light.turn_off(entity_id=STAIRLIGHTS, transition=3)
 
 
 @service

@@ -11,14 +11,10 @@ views:
     sections:
       - type: grid
         cards:
-          # Date and outdoor temp (no clock: the phone already shows the time).
-          # The temp comes from the same weather entity as the forecast card
-          # below, so the two match. What to wear is in that card.
+          # Just the date: the phone already shows the time, and the forecast
+          # card below shows the temperature and what to wear.
           - type: custom:mushroom-title-card
-            title: >-
-              {%- set t = state_attr('weather.whole_house_national_weather_service_kphl', 'temperature') -%}
-              {{ now().strftime('%A, %B %-d') }}
-              {%- if t is number %} · {{ t | round(0) | int }}°{% endif %}
+            title: "{{ now().strftime('%A, %B %-d') }}"
             alignment: center
             card_mod:
               style: |

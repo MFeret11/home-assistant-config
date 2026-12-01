@@ -472,6 +472,82 @@ def test_stair_daily_driver_entry():
     print("  ✓ [Core] test_stair_daily_driver_entry PASSED")
 
 
+def _stairs_turned_off():
+    return any(
+        c["domain"] == "light" and c["service"] == "turn_off"
+        and "light.stairlights" in (c["kwargs"].get("entity_id") if isinstance(c["kwargs"].get("entity_id"), list) else [c["kwargs"].get("entity_id")])
+        for c in spy.calls
+    )
+
+
+def test_stairs_stay_on_with_lit_room():
+    """Daily Driver: stairs stay on while the room is lit (2026-11-30)."""
+    setup_clean_environment()
+    state.set("input_select.basement_lighting_mode", "Daily Driver")
+    state.set("binary_sensor.theater_in_use", "off")
+    state.set("light.theater_dimmer", "on")
+    state.set("light.stairlights", "on")
+    state.set("binary_sensor.bottom_stairs", "off")
+
+    basement.stair_door_opened("off")       # 3-minute peek ends
+    basement.motion_at_foot_of_stairs("off")
+    mock_task.run_deferred_tasks()
+    assert not _stairs_turned_off(), "FAIL: Stairs went off while the room was lit!"
+    assert not spy.was_called("light", "turn_on", "light.theater_dimmer"), \
+        "FAIL: Walking past reset the room lights!"
+    print("  ✓ [Core] test_stairs_stay_on_with_lit_room PASSED")
+
+
+def test_stairs_come_on_with_lit_room():
+    """Room lit, stairs off: motion lights the stairs and leaves them on."""
+    setup_clean_environment()
+    state.set("input_select.basement_lighting_mode", "Daily Driver")
+    state.set("binary_sensor.theater_in_use", "off")
+    state.set("light.zigbee_basement_lights", "on")
+    state.set("light.stairlights", "off")
+    basement.motion_at_foot_of_stairs("off")
+    mock_task.run_deferred_tasks()
+    assert spy.was_called("light", "turn_on", "light.stairlights"), "FAIL: Stairs didn't come on!"
+    assert not _stairs_turned_off(), "FAIL: Stairs timed out with the room lit!"
+    print("  ✓ [Core] test_stairs_come_on_with_lit_room PASSED")
+
+
+def test_stairs_path_light_times_out_with_dark_room():
+    """Room off, stairs off: motion is a 45 s path light, as before."""
+    setup_clean_environment()
+    state.set("input_select.basement_lighting_mode", "Daily Driver")
+    state.set("binary_sensor.theater_in_use", "off")
+    state.set("light.theater_dimmer", "off")
+    state.set("light.zigbee_basement_lights", "off")
+    state.set("light.stairlights", "off")
+    basement.motion_at_foot_of_stairs("off")
+    mock_task.run_deferred_tasks()
+    assert _stairs_turned_off(), "FAIL: Path light didn't time out in a dark room!"
+    print("  ✓ [Core] test_stairs_path_light_times_out_with_dark_room PASSED")
+
+
+def test_theater_turns_stairs_off_unless_someone_is_on_them():
+    setup_clean_environment()
+    state.set("input_select.basement_lighting_mode", "Daily Driver")
+    state.set("sensor.theater_mode", "movie")
+    state.set("binary_sensor.theater_in_use", "on")
+    state.set("media_player.theater_onn_pro_adb", "playing")
+    state.set("light.stairlights", "on")
+    basement.STEALTH_STAIRS_UNTIL = 0.0
+
+    state.set("binary_sensor.bottom_stairs", "on")
+    basement.theater_lighting_sync()
+    mock_task.run_deferred_tasks()
+    assert not _stairs_turned_off(), "FAIL: Stairs went dark under someone's feet!"
+
+    spy.clear()
+    state.set("binary_sensor.bottom_stairs", "off")
+    basement.theater_lighting_sync()
+    mock_task.run_deferred_tasks()
+    assert _stairs_turned_off(), "FAIL: Stairs stayed on during the movie!"
+    print("  ✓ [Core] test_theater_turns_stairs_off_unless_someone_is_on_them PASSED")
+
+
 def test_stair_social_mode_entry_leaves_stairs_on():
     setup_clean_environment()
     state.set("input_select.basement_lighting_mode", "Social Mode")
@@ -3384,6 +3460,57 @@ def test_power_restoration_skipped_on_ha_restart():
     print("  ✓ [PowerOutageSweep] test_power_restoration_skipped_on_ha_restart PASSED (restart skips, fresh boot sweeps)")
 
 
+def _boot_time_iso(seconds_ago):
+    from datetime import datetime, timedelta, timezone
+    return (datetime.now(timezone.utc) - timedelta(seconds=seconds_ago)).isoformat()
+
+
+def test_host_uptime_comes_from_system_monitor():
+    """The uptime is read from System Monitor's last boot time (pyscript can't open
+    /proc/uptime). Unknown or unreadable gives None."""
+    setup_clean_environment()
+    state.set("sensor.system_monitor_uptime", _boot_time_iso(21 * 86400))
+    assert basement._host_uptime_s() > 20 * 86400, "FAIL: 3-week uptime not read"
+    state.set("sensor.system_monitor_uptime", _boot_time_iso(120))
+    assert 100 < basement._host_uptime_s() < 200, "FAIL: fresh boot uptime not read"
+    for bad in ["unavailable", "unknown", None, "2026-11-08T22:10:41"]:
+        state.set("sensor.system_monitor_uptime", bad)
+        assert basement._host_uptime_s() is None, f"FAIL: {bad!r} should read as unknown"
+    print("  ✓ [PowerOutageSweep] test_host_uptime_comes_from_system_monitor PASSED")
+
+
+def test_reload_with_people_downstairs_never_sweeps():
+    """Regression 2026-11-30: a pyscript reload ran the power-cut sweep and cut the
+    basement lights on someone. A long uptime, or an unknown one, must skip it."""
+    setup_clean_environment()
+    for boot in [_boot_time_iso(21 * 86400), "unavailable"]:
+        state.set("sensor.system_monitor_uptime", boot)
+        state.set("input_select.basement_lighting_mode", "Daily Driver")
+        state.set("light.zigbee_basement_lights", "on")
+        state.set("light.theater_dimmer", "on")
+        state.set("light.stairlights", "on")
+        state.set("binary_sensor.bottom_stairs", "off")
+        state.set("binary_sensor.basement_stairs_door_sensor", "off")
+        spy.clear()
+        basement.power_restoration_on_boot()
+        mock_task.run_deferred_tasks()
+        assert not spy.was_called("light", "turn_off"), f"FAIL: reload swept the lights (boot={boot})"
+    print("  ✓ [PowerOutageSweep] test_reload_with_people_downstairs_never_sweeps PASSED")
+
+
+def test_fresh_boot_still_sweeps():
+    setup_clean_environment()
+    state.set("sensor.system_monitor_uptime", _boot_time_iso(120))
+    state.set("light.zigbee_basement_lights", "on")
+    state.set("binary_sensor.bottom_stairs", "off")
+    state.set("binary_sensor.basement_stairs_door_sensor", "off")
+    spy.clear()
+    basement.power_restoration_on_boot()
+    mock_task.run_deferred_tasks()
+    assert spy.was_called("light", "turn_off"), "FAIL: a real power cut no longer sweeps"
+    print("  ✓ [PowerOutageSweep] test_fresh_boot_still_sweeps PASSED")
+
+
 def test_watchdog_thermal_and_projector_alerts():
     """Verify watchdog alerts for Pi 4 CPU thermal warning and unattended projector power."""
     setup_clean_environment()
@@ -4446,6 +4573,10 @@ if __name__ == "__main__":
         test_adb_player_drives_movie_lighting,
         test_stair_stealth_red_in_movie_mode,
         test_stair_daily_driver_entry,
+        test_stairs_stay_on_with_lit_room,
+        test_stairs_come_on_with_lit_room,
+        test_stairs_path_light_times_out_with_dark_room,
+        test_theater_turns_stairs_off_unless_someone_is_on_them,
         test_instant_walkout_shutoff,
         # Suite 2: State Transition Matrix (6)
         test_transition_daily_to_social,
@@ -4654,6 +4785,9 @@ if __name__ == "__main__":
         test_post_power_restoration_sweep_vacant,
         test_post_power_restoration_sweep_occupied_suppressed,
         test_power_restoration_skipped_on_ha_restart,
+        test_host_uptime_comes_from_system_monitor,
+        test_reload_with_people_downstairs_never_sweeps,
+        test_fresh_boot_still_sweeps,
         test_watchdog_thermal_and_projector_alerts,
         test_theater_artwork_cache_and_circuit_breaker,
         test_watchdog_storage_and_health_audit,
