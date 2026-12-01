@@ -1126,6 +1126,60 @@ def test_session_end_turns_off_zone_2_and_resets_center_trim():
     print("  ✓ [SportsAudio] test_session_end_turns_off_zone_2_and_resets_center_trim PASSED")
 
 
+def test_session_end_waits_for_a_striking_lamp():
+    """2026-11-29: the theater was ended 10 s after the projector's mains came on. The lamp
+    still read 0.1 A, so session end took it as dark, sent standby too early, and the
+    projector stayed lit. Standby must go out only once the lamp has lit and its
+    90 s standby lockout has passed."""
+    setup_clean_environment()
+    state.set("media_player.theater_receiver", "on")
+    state.set("media_player.onn_pro", "on")
+    state.set("switch.projector", "on")
+    state.set("sensor.projector_current", "0.1")
+    theater._projector_mains_on_at = time.monotonic() - 10
+    lit_at = []
+    waits = []
+
+    def hook(seconds):
+        waits.append((seconds, len(spy.calls)))
+        if not lit_at and seconds == 2:  # only a 2 s poll waits for the lamp
+            state.set("sensor.projector_current", "1.2")  # lamp strikes
+            lit_at.append(len(spy.calls))
+        elif lit_at and any(c["service"] == "send_command" and c["kwargs"].get("command") == "SLEEP"
+                 for c in spy.calls[lit_at[0]:]):
+            state.set("sensor.projector_current", "0.0")  # standby took
+    mock_task.sleep_hook = hook
+
+    try:
+        theater.session_end_house_lights()
+    finally:
+        theater._projector_mains_on_at = 0.0
+    sleeps = [i for i, c in enumerate(spy.calls)
+              if c["service"] == "send_command" and c["kwargs"].get("command") == "SLEEP"]
+    assert lit_at, "FAIL: session end didn't wait for the striking lamp!"
+    assert sleeps and sleeps[0] >= lit_at[0], "FAIL: Onn SLEEP sent before the lamp lit!"
+    lockout = [s for s, at in waits if at <= sleeps[0] and s >= 60]
+    assert lockout and abs(lockout[0] - theater.PROJECTOR_STANDBY_LOCKOUT_S) <= 2, \
+        f"FAIL: SLEEP didn't wait out the 90 s standby lockout: {waits}"
+    assert not spy.was_called("switch", "turn_off", "switch.projector"), "FAIL: Mains cut at session end!"
+    print("  ✓ [Thermal] test_session_end_waits_for_a_striking_lamp PASSED")
+
+
+def test_session_end_skips_strike_wait_long_after_mains_on():
+    """A projector in standby for a while (mains on long ago) reads dark right away."""
+    setup_clean_environment()
+    state.set("sensor.projector_current", "0.01")
+    theater._projector_mains_on_at = time.monotonic() - 600
+    sleeps = []
+    mock_task.sleep_hook = sleeps.append
+    try:
+        theater._wait_until_projector_takes_standby()
+    finally:
+        theater._projector_mains_on_at = 0.0
+    assert sleeps == [], f"FAIL: waited for a strike that wasn't happening: {sleeps}"
+    print("  ✓ [Thermal] test_session_end_skips_strike_wait_long_after_mains_on PASSED")
+
+
 def test_play_movie_resets_center_trim():
     """Verify initiating movie playback restores flat 0.0 dB center trim and launches Stremio."""
     setup_clean_environment()
@@ -4621,6 +4675,8 @@ if __name__ == "__main__":
         test_audio_routing_televizio_defaults_center_to_minus_10_if_slider_missing,
         test_audio_routing_exiting_sports_to_stremio_restores_flat_center,
         test_session_end_turns_off_zone_2_and_resets_center_trim,
+        test_session_end_waits_for_a_striking_lamp,
+        test_session_end_skips_strike_wait_long_after_mains_on,
         test_play_movie_resets_center_trim,
         test_stremio_futurama_episode_art_resolution,
         test_stremio_movie_title_resolution,

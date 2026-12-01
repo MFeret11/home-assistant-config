@@ -53,6 +53,7 @@ from shared_entities import (  # pyscript/modules/shared_entities.py
     RECEIVER_ZONE_2,
     ONN_PRO,
     ONN_ADB,
+    ONN_PLAYBACK,
     ONN_REMOTE,
     PROJECTOR_SWITCH,
     PROJECTOR_CURRENT,
@@ -565,10 +566,12 @@ def get_active_media_info():
             if artist:
                 break
 
-    # The ADB player tracks the foreground app's playback, so it wins when it has a state.
-    adb_state = safe_state_get(ONN_ADB)
-    if adb_state in ["playing", "paused", "idle"]:
-        play_state = adb_state
+    # The media-session poller (onn_playback.py) tracks the foreground app's playback,
+    # so it wins when it has an answer; then the ADB player.
+    for player_state in (safe_state_get(ONN_PLAYBACK), safe_state_get(ONN_ADB)):
+        if player_state in ["playing", "paused", "idle"]:
+            play_state = player_state
+            break
     if not play_state:
         play_state = safe_state_get(ONN_PRO)
 
@@ -823,6 +826,7 @@ def update_theater_media_art():
 @state_trigger(
     f"{ONN_PRO}, "
     f"{ONN_ADB}, "
+    f"{ONN_PLAYBACK}, "
     f"{ONN_PRO}.media_title, "
     f"{ONN_PRO}.media_series_title, "
     f"{ONN_PRO}.entity_picture, "
@@ -1473,6 +1477,40 @@ def _gaming_on_hdmi2(mode=None):
 
 PROJECTOR_STANDBY_WAIT_S = 24
 PROJECTOR_LIT_AMPS = 0.5
+# After _wake_projector switches the mains on, the lamp draws under PROJECTOR_LIT_AMPS
+# for about 15 s while it strikes (2026-11-29: mains on 11:23:01, 0.7 A at 11:23:16).
+PROJECTOR_STRIKE_S = 15
+PROJECTOR_STRIKE_WAIT_S = 30  # longest we wait for the lamp to light
+# The projector ignores standby for about 90 s after its lamp lights (user, 2026-12-01).
+PROJECTOR_STANDBY_LOCKOUT_S = 90
+_projector_mains_on_at = 0.0  # time.monotonic() when _wake_projector last turned mains on
+
+
+def _wait_until_projector_takes_standby():
+    """Right after _wake_projector started the projector, hold off until it will accept
+    standby: wait for the lamp to light (up to PROJECTOR_STRIKE_WAIT_S after mains on),
+    then until PROJECTOR_STANDBY_LOCKOUT_S after it lit. Without this, a session ended
+    during warm-up read as already dark, standby went out too early, and the projector
+    stayed on (2026-11-29). Returns at once when the mains came on long ago."""
+    elapsed = time.monotonic() - _projector_mains_on_at
+    if elapsed >= PROJECTOR_STRIKE_WAIT_S + PROJECTOR_STANDBY_LOCKOUT_S:
+        return
+    if _projector_lit():
+        lit_at = min(elapsed, PROJECTOR_STRIKE_S)  # lit before we looked
+    else:
+        lit_at = None
+        while elapsed < PROJECTOR_STRIKE_WAIT_S:
+            task.sleep(2)
+            elapsed += 2
+            if _projector_lit():
+                lit_at = elapsed
+                break
+        if lit_at is None:
+            return  # never lit, so nothing to turn off
+    remaining = lit_at + PROJECTOR_STANDBY_LOCKOUT_S - elapsed
+    if remaining > 0:
+        log.info(f"[Theater] Projector just started. Waiting {remaining:.0f}s until it accepts standby.")
+        task.sleep(remaining)
 
 
 def _wait_projector_dark(timeout_s):
@@ -1629,8 +1667,15 @@ def _cycle_projector_mains(session):
     task.sleep(PROJECTOR_MAINS_OFF_S)
     if not _wake_session_ok(session):
         return False
+    _mark_mains_on()
     switch.turn_on(entity_id=PROJECTOR_SWITCH)
     return True
+
+
+def _mark_mains_on():
+    """Note when the mains came on, so session end can wait out the lamp strike."""
+    global _projector_mains_on_at
+    _projector_mains_on_at = time.monotonic()
 
 
 def _wake_projector():
@@ -1646,6 +1691,7 @@ def _projector_wake_task(session):
     if _projector_lit():
         return
     if safe_state_get(PROJECTOR_SWITCH) != "on":
+        _mark_mains_on()
         switch.turn_on(entity_id=PROJECTOR_SWITCH)  # Direct Power On
         cycled = True
     elif _projector_confirmed_cold():
@@ -2009,9 +2055,12 @@ def _session_end_sequence():
     rx_source = safe_state_getattr(RECEIVER, "source")
     is_gaming = (prior_mode == "game") or (rx_source in ["HDMI2", "HDMI3"]) or is_batocera_on()
 
-    # 5. Isolate video and manage Onn without triggering HDMI passthrough wake
+    # 5. Isolate video and manage Onn without triggering HDMI passthrough wake.
+    # A projector started moments ago won't take standby yet, so SLEEP waits for it
+    # (_wait_until_projector_takes_standby, up to about 2 min).
     if is_gaming:
         # Never switch to HDMI1 and never send HOME when exiting gaming.
+        _wait_until_projector_takes_standby()
         if safe_state_get(ONN_PRO) == "on":
             safe_service(remote.send_command, entity_id=ONN_REMOTE, command="SLEEP")
     else:
@@ -2019,6 +2068,8 @@ def _session_end_sequence():
         if safe_state_get(ONN_PRO) == "on":
             safe_service(remote.send_command, entity_id=ONN_REMOTE, command="HOME")
             task.sleep(0.5)
+        _wait_until_projector_takes_standby()
+        if safe_state_get(ONN_PRO) == "on":
             safe_service(remote.send_command, entity_id=ONN_REMOTE, command="SLEEP")
 
     # 5b. Keep the receiver up until the projector acts on the Onn's CEC standby.
