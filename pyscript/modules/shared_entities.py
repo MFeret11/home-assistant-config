@@ -37,6 +37,10 @@ FEATURED_TEAM = "pyscript.team_lights_featured"
 # foreground app; the ADB player reports playing/paused.
 ONN_PRO = "media_player.onn_pro"
 ONN_ADB = "media_player.theater_onn_pro_adb"
+# Playing/paused from the Onn's media sessions, written by onn_playback.py while the
+# theater is in use. Read it before ONN_ADB, whose state is often wrong ("off" while
+# playing); 'unknown' or 'off' means fall back to ONN_ADB.
+ONN_PLAYBACK = "sensor.theater_onn_playback"
 ONN_REMOTE = "remote.onn_pro"
 
 # Audio

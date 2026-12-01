@@ -181,12 +181,14 @@ template:
         icon: mdi:alert-circle-outline
 
       # Drives the dashboard play/pause chip. Music plays on the Spotify
-      # player; everything else on the Onn (ADB player).
+      # player; everything else on the Onn (media-session poller, then ADB player).
       - name: "Theater Media Playing"
         unique_id: theater_media_playing
         state: >-
           {% if is_state('sensor.theater_mode', 'music') %}
             {{ is_state('media_player.whole_house_spotify', 'playing') }}
+          {% elif states('sensor.theater_onn_playback') in ['playing', 'paused', 'idle'] %}
+            {{ is_state('sensor.theater_onn_playback', 'playing') }}
           {% else %}
             {{ is_state('media_player.theater_onn_pro_adb', 'playing') }}
           {% endif %}

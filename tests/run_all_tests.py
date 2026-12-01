@@ -71,6 +71,11 @@ TEST_SUITES = [
         "name": "Walking Directions Suite",
         "file": "test_walk_route.py",
         "desc": "Sample Google walking routes become the line on the Trains home card"
+    },
+    {
+        "name": "Onn Media Session Suite",
+        "file": "test_onn_media_session.py",
+        "desc": "Parses the Onn's media sessions into playing/paused for sensor.theater_onn_playback"
     }
 ]
 

@@ -39,6 +39,7 @@ from shared_entities import (  # pyscript/modules/shared_entities.py
     THEATER_MODE,
     BATOCERA_STATE,
     ONN_ADB,
+    ONN_PLAYBACK,
     ONN_PRO,
     ONN_REMOTE,
     PC_ACTIVE_WINDOW,
@@ -861,8 +862,12 @@ def _adb_blip(adb_state) -> bool:
 
 
 def get_media_state():
-    """Onn playback state from the ADB player, holding the last real state through blips."""
+    """Onn playback state: the media-session poller (onn_playback.py) when it has an
+    answer, otherwise the ADB player, holding the last real state through blips."""
     global LAST_ADB_STATE
+    polled = safe_state_get(ONN_PLAYBACK)
+    if polled in ["playing", "paused", "idle"]:
+        return polled
     adb_state = safe_state_get(ONN_ADB)
     if _adb_blip(adb_state):
         return LAST_ADB_STATE or "idle"
@@ -892,7 +897,7 @@ def _resume_adaptive_after_theater():
 
 
 @state_trigger(
-    f"{THEATER_MODE}, {ONN_ADB}, {BATOCERA_STATE}, {THEATER_IN_USE}, "
+    f"{THEATER_MODE}, {ONN_ADB}, {ONN_PLAYBACK}, {BATOCERA_STATE}, {THEATER_IN_USE}, "
     f"{ONN_REMOTE}.current_activity, {ONN_PRO}, {CURTAIN_CALL}, "
     f"{PC_ACTIVE_WINDOW}"
 )
