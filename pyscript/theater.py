@@ -2024,6 +2024,16 @@ def play_sports(app=None):
 _session_ending = False
 
 
+def _new_session_started(ending_seq):
+    """True when a play_* service started a new session while this one was ending (it
+    bumps _session_seq and ends curtain call). The new session wins: session end stops
+    before it sends standby or turns the receiver off."""
+    if _session_seq != ending_seq:
+        log.info("[Theater] A new session started during shutdown. Leaving it running.")
+        return True
+    return False
+
+
 @service
 def session_end_house_lights():
     """Curtain call. _session_ending is true only while this runs; CURTAIN_CALL
@@ -2041,6 +2051,7 @@ def _session_end_sequence():
     both in step."""
     global _session_seq
     _session_seq += 1  # stop the HDMI2 guard so it can't undo the AUDIO1 switch
+    ending_seq = _session_seq
     state.set(CURTAIN_CALL, value="on")
 
     # 1. House lights: CURTAIN_CALL on makes basement.py raise them
@@ -2061,6 +2072,8 @@ def _session_end_sequence():
     if is_gaming:
         # Never switch to HDMI1 and never send HOME when exiting gaming.
         _wait_until_projector_takes_standby()
+        if _new_session_started(ending_seq):
+            return
         if safe_state_get(ONN_PRO) == "on":
             safe_service(remote.send_command, entity_id=ONN_REMOTE, command="SLEEP")
     else:
@@ -2069,6 +2082,8 @@ def _session_end_sequence():
             safe_service(remote.send_command, entity_id=ONN_REMOTE, command="HOME")
             task.sleep(0.5)
         _wait_until_projector_takes_standby()
+        if _new_session_started(ending_seq):
+            return
         if safe_state_get(ONN_PRO) == "on":
             safe_service(remote.send_command, entity_id=ONN_REMOTE, command="SLEEP")
 
@@ -2084,6 +2099,9 @@ def _session_end_sequence():
             task.sleep(10)
             safe_service(remote.send_command, entity_id=ONN_REMOTE, command="SLEEP")
             _wait_projector_dark(PROJECTOR_STANDBY_WAIT_S)
+
+    if _new_session_started(ending_seq):
+        return
 
     # 6. Switch AVR to AUDIO1 to completely cut HDMI pass-through signal before turning off AVR
     if safe_state_get(RECEIVER) == "on":

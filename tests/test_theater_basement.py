@@ -1165,6 +1165,34 @@ def test_session_end_waits_for_a_striking_lamp():
     print("  ✓ [Thermal] test_session_end_waits_for_a_striking_lamp PASSED")
 
 
+def test_new_session_during_shutdown_wait_wins():
+    """Ending the theater right after startup holds standby for the 90 s lockout. A movie
+    started during that wait must win: no SLEEP, receiver left on, mode not reset."""
+    setup_clean_environment()
+    state.set("media_player.theater_receiver", "on")
+    state.set("media_player.onn_pro", "on")
+    state.set("switch.projector", "on")
+    state.set("sensor.projector_current", "1.2")
+    theater._projector_mains_on_at = time.monotonic() - 20
+
+    def hook(seconds):
+        if seconds >= 60:  # the lockout wait: someone presses Movie
+            theater._begin_session("movie")
+            state.set("sensor.theater_mode", "movie")
+            spy.clear()
+    mock_task.sleep_hook = hook
+    try:
+        theater.session_end_house_lights()
+    finally:
+        theater._projector_mains_on_at = 0.0
+    assert not any(c["service"] == "send_command" and c["kwargs"].get("command") == "SLEEP"
+                   for c in spy.calls), "FAIL: standby sent after a new session started!"
+    assert not spy.was_called("media_player", "turn_off", "media_player.theater_receiver"), \
+        "FAIL: receiver turned off under the new session!"
+    assert state.get("sensor.theater_mode") == "movie", "FAIL: session end reset the new mode!"
+    print("  ✓ [Thermal] test_new_session_during_shutdown_wait_wins PASSED")
+
+
 def test_session_end_skips_strike_wait_long_after_mains_on():
     """A projector in standby for a while (mains on long ago) reads dark right away."""
     setup_clean_environment()
@@ -4677,6 +4705,7 @@ if __name__ == "__main__":
         test_session_end_turns_off_zone_2_and_resets_center_trim,
         test_session_end_waits_for_a_striking_lamp,
         test_session_end_skips_strike_wait_long_after_mains_on,
+        test_new_session_during_shutdown_wait_wins,
         test_play_movie_resets_center_trim,
         test_stremio_futurama_episode_art_resolution,
         test_stremio_movie_title_resolution,
