@@ -19,12 +19,14 @@
 # so the answer changes only when playback does:
 #   P <package>   a media session's app
 #   A true|false  whether that session is active
-#   S <number>    its PlaybackState code
+#   S <number>    its PlaybackState code. Android 14 prints it as a name with
+#                 the number after it ("state=PAUSED(2)"); older Android as
+#                 "state=2". Both give "S 2".
 MEDIA_SESSION_COMMAND = (
     "dumpsys media_session 2>/dev/null | sed -n"
     " -e 's/^ *package=\\(.*\\)$/P \\1/p'"
     " -e 's/^ *active=\\(.*\\)$/A \\1/p'"
-    " -e 's/.*state=PlaybackState {state=\\([0-9]*\\).*/S \\1/p'"
+    " -e 's/.*state=PlaybackState {state=[A-Z_(]*\\([0-9][0-9]*\\).*/S \\1/p'"
 )
 
 # Android PlaybackState codes

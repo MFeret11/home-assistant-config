@@ -54,6 +54,20 @@ def test_no_answer_falls_back():
     assert playback_state(f"P {STREMIO}\nA true\n", STREMIO) is None      # no state line
 
 
+def test_real_onn_output():
+    # Captured from the Onn (Android 14) on 2026-12-01, Spotify paused.
+    out = ("P com.spotify.tv.android\nA true\nS 2\nP com.android.bluetooth\nA false\nS 7\n"
+           "P com.android.bluetooth\nA false\nS 7")
+    assert playback_state(out, "com.spotify.tv.android") == "paused"
+    assert playback_state(out, "com.android.bluetooth") == "idle"
+
+
+def test_command_reads_named_states():
+    # Android 14 prints "state=PAUSED(2)"; the first version of the command only
+    # matched "state=2" and returned empty codes on the Onn.
+    assert "[A-Z_(]*" in MEDIA_SESSION_COMMAND
+
+
 def test_command_never_closes_the_pipe_early():
     # grep -q / grep -m / head close the pipe early, and dumpsys then prints the
     # broken-pipe line this module exists to avoid.
@@ -64,7 +78,8 @@ def test_command_never_closes_the_pipe_early():
 
 def main():
     tests = [test_parse, test_foreground_app_decides, test_states, test_active_session_wins,
-             test_no_answer_falls_back, test_command_never_closes_the_pipe_early]
+             test_no_answer_falls_back, test_real_onn_output, test_command_reads_named_states,
+             test_command_never_closes_the_pipe_early]
     for t in tests:
         t()
         print(f"  ✓ {t.__name__}")
