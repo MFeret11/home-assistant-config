@@ -2795,14 +2795,37 @@ def test_session_end_resends_standby_once_when_lamp_stays_lit():
     print("  ✓ [PowerButton] test_session_end_resends_standby_once_when_lamp_stays_lit PASSED")
 
 
-def test_session_end_never_wakes_onn_when_gaming():
-    """Exiting game mode never wakes the Onn, even with the lamp still lit."""
+def test_session_end_gaming_leaves_onn_alone_when_lamp_goes_dark():
+    """Exiting game mode with the lamp already out: no Onn wake, no HOME, no HDMI1."""
     _power_button_setup("game")
     state._attrs["media_player.theater_receiver"]["source"] = "HDMI2"
-    state.set("sensor.projector_current", "2.3")
+    state.set("sensor.projector_current", "0.1")
     theater.session_end_house_lights()
     assert not spy.was_called("media_player", "turn_on", "media_player.onn_pro"), "FAIL: Woke the Onn after gaming!"
-    print("  ✓ [PowerButton] test_session_end_never_wakes_onn_when_gaming PASSED")
+    hdmi1 = [c for c in spy.calls if c["service"] == "select_source" and c["kwargs"].get("source") == "HDMI1"]
+    assert not hdmi1, "FAIL: Switched to HDMI1 with the lamp already out!"
+    homes = [c for c in spy.calls if c["service"] == "send_command" and c["kwargs"].get("command") == "HOME"]
+    assert not homes, "FAIL: Sent HOME when exiting gaming!"
+    print("  ✓ [PowerButton] test_session_end_gaming_leaves_onn_alone_when_lamp_goes_dark PASSED")
+
+
+def test_session_end_gaming_retries_standby_on_hdmi1_when_lamp_stays_lit():
+    """Exiting game mode with the lamp still lit (2026-12-02): receiver to HDMI1, then one
+    Onn wake and SLEEP, like a movie. Never cut mains, never send HOME."""
+    _power_button_setup("game")
+    state._attrs["media_player.theater_receiver"]["source"] = "HDMI2"
+    state.set("media_player.onn_pro", "on")
+    state.set("sensor.projector_current", "2.3")
+    theater.session_end_house_lights()
+    order = [i for i, c in enumerate(spy.calls)
+             if (c["service"] == "select_source" and c["kwargs"].get("source") == "HDMI1")
+             or (c["service"] == "turn_on" and c["kwargs"].get("entity_id") == "media_player.onn_pro")]
+    assert len(order) == 2, f"FAIL: Expected one HDMI1 switch and one Onn wake, got {len(order)} calls!"
+    assert spy.calls[order[0]]["service"] == "select_source", "FAIL: Woke the Onn before moving to HDMI1!"
+    homes = [c for c in spy.calls if c["service"] == "send_command" and c["kwargs"].get("command") == "HOME"]
+    assert not homes, "FAIL: Sent HOME when exiting gaming!"
+    assert not spy.was_called("switch", "turn_off", "switch.projector"), "FAIL: Session end cut projector mains!"
+    print("  ✓ [PowerButton] test_session_end_gaming_retries_standby_on_hdmi1_when_lamp_stays_lit PASSED")
 
 
 def test_stale_batocera_state_ignored_when_relay_off():
@@ -2939,7 +2962,9 @@ def test_curtain_call_warm_white_lighting_restoration():
 
 
 def test_curtain_call_after_gaming_never_wakes_onn_or_leaks_hdmi1():
-    """Verify curtain call after gaming shuts down Batocera, never wakes Onn, and isolates AVR via AUDIO1."""
+    """Curtain call after gaming, lamp already out: shuts down Batocera, never wakes the Onn or
+    moves to HDMI1, and isolates the AVR via AUDIO1. (Lamp still lit: see
+    test_session_end_gaming_retries_standby_on_hdmi1_when_lamp_stays_lit.)"""
     setup_clean_environment()
     state.set("media_player.theater_receiver", "on")
     state._attrs.setdefault("media_player.theater_receiver", {})["source"] = "HDMI2"
@@ -4930,7 +4955,8 @@ if __name__ == "__main__":
         test_youtube_press_from_off_keeps_youtube,
         test_session_end_waits_for_projector_before_dropping_receiver,
         test_session_end_resends_standby_once_when_lamp_stays_lit,
-        test_session_end_never_wakes_onn_when_gaming,
+        test_session_end_gaming_leaves_onn_alone_when_lamp_goes_dark,
+        test_session_end_gaming_retries_standby_on_hdmi1_when_lamp_stays_lit,
         test_stale_batocera_state_ignored_when_relay_off,
         test_cross_mode_session_teardown_game_to_movie,
         test_cross_mode_session_teardown_music_and_sports,

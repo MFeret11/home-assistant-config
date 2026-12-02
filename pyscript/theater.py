@@ -2070,7 +2070,7 @@ def _session_end_sequence():
     # A projector started moments ago won't take standby yet, so SLEEP waits for it
     # (_wait_until_projector_takes_standby, up to about 2 min).
     if is_gaming:
-        # Never switch to HDMI1 and never send HOME when exiting gaming.
+        # No HOME and no HDMI1 here; only the retry in 5b moves to HDMI1, once Batocera is going down.
         _wait_until_projector_takes_standby()
         if _new_session_started(ending_seq):
             return
@@ -2090,11 +2090,16 @@ def _session_end_sequence():
     # 5b. Keep the receiver up until the projector acts on the Onn's CEC standby.
     # The projector takes ~15s; dropping the receiver sooner breaks the CEC path
     # (2026-10-31: receiver off 2s after SLEEP left the lamp lit).
-    if not _wait_projector_dark(PROJECTOR_STANDBY_WAIT_S) and not _gaming_on_hdmi2(prior_mode):
-        # One retry: wake the Onn (the receiver is still on HDMI1) and sleep it again.
-        # Skipped when gaming so the Onn never grabs HDMI1 there.
+    if not _wait_projector_dark(PROJECTOR_STANDBY_WAIT_S):
+        # One retry: wake the Onn and sleep it again. Gaming too (2026-12-02): after a
+        # long game session the Onn sat awake on HDMI1, ignored SLEEP and the lamp
+        # stayed lit. By now Batocera is shutting down, so the receiver moves to HDMI1
+        # first and the Onn's wake and standby reach the projector.
         if safe_state_get(RECEIVER) == "on":
             log.warning("[Theater] Projector still lit after CEC standby. Waking the Onn to resend it.")
+            if _gaming_on_hdmi2(prior_mode):
+                safe_service(media_player.select_source, entity_id=RECEIVER, source="HDMI1")
+                task.sleep(1.0)
             safe_service(media_player.turn_on, entity_id=ONN_PRO)
             task.sleep(10)
             safe_service(remote.send_command, entity_id=ONN_REMOTE, command="SLEEP")
