@@ -174,6 +174,20 @@ template:
           duration:
             days: 30
         response_variable: ahead
+      # Today and the next 13 days, holidays included, for the agenda card.
+      - action: calendar.get_events
+        target:
+          entity_id:
+            - calendar.matt
+            - calendar.partner
+            - calendar.family
+            - calendar.birthdays
+            - calendar.holidays_in_united_states
+        data:
+          start_date_time: "{{ today_at('00:00').isoformat() }}"
+          duration:
+            days: 14
+        response_variable: fortnight
       # Countdowns: an event whose description says "countdown:7" shows as
       # "in N days" on the morning card for the 7 days before it starts.
       # Only the next 30 days are looked at, so anything above 30 acts as 30.
@@ -242,6 +256,55 @@ template:
               {% set ns.out = ns.out + [nd.evs | sort(attribute='sort') | list] %}
             {% endfor %}
             {{ ns.out }}
+      # Agenda: today first (even when empty), then only the days with
+      # something on. A timed event shows on the day it starts (today, if it
+      # started earlier). An all-day event shows once, on its first day from
+      # today on, and says "Until <day>" when it runs longer. The same title at
+      # the same start on two calendars shows once. All-day events come first.
+      - variables:
+          agenda: >-
+            {% set who = {'calendar.matt': 'matt', 'calendar.partner': 'partner',
+                          'calendar.family': 'family', 'calendar.birthdays': 'birthday',
+                          'calendar.holidays_in_united_states': 'holiday'} %}
+            {% set today = now().date() %}
+            {% set ns = namespace(evs=[], seen=[]) %}
+            {% for k, v in fortnight.items() %}
+              {% for e in v.events if (e.summary ~ e.start) not in ns.seen %}
+                {% set ns.seen = ns.seen + [e.summary ~ e.start] %}
+                {% if 'T' not in e.start %}
+                  {% set start = strptime(e.start[:10], '%Y-%m-%d').date() %}
+                  {% set last = strptime(e.end[:10], '%Y-%m-%d').date() - timedelta(days=1) %}
+                  {% set day = [start, today] | max %}
+                  {% set time = 'All day' if last <= day else 'Until ' ~ last.strftime('%a %-d') %}
+                  {% set sort = '00:00' %}
+                {% else %}
+                  {% set s = as_datetime(e.start) | as_local %}
+                  {% set en = as_datetime(e.end) | as_local %}
+                  {% set day = [s.date(), today] | max %}
+                  {% if s.date() < today %}
+                    {% set time = 'Until ' ~ en.strftime(('' if en.date() == today else '%a ') ~ '%-I:%M %p') %}
+                  {% elif en.date() != s.date() or en == s %}
+                    {% set time = s.strftime('%-I:%M %p') %}
+                  {% elif s.strftime('%p') == en.strftime('%p') %}
+                    {% set time = s.strftime('%-I:%M') ~ ' – ' ~ en.strftime('%-I:%M %p') %}
+                  {% else %}
+                    {% set time = s.strftime('%-I:%M %p') ~ ' – ' ~ en.strftime('%-I:%M %p') %}
+                  {% endif %}
+                  {% set sort = s.strftime('%H:%M') if s.date() >= today else '00:01' %}
+                {% endif %}
+                {% set ns.evs = ns.evs + [{
+                  'date': day | string, 'sort': sort, 'time': time,
+                  'title': e.summary | truncate(48, true, '…', 0),
+                  'who': who.get(k, '') }] %}
+              {% endfor %}
+            {% endfor %}
+            {% set evs = ns.evs | sort(attribute='sort') | sort(attribute='date') | list %}
+            {% set dates = [today | string] + (evs | map(attribute='date') | reject('eq', today | string) | unique | list) %}
+            {% set out = namespace(days=[]) %}
+            {% for d in dates %}
+              {% set out.days = out.days + [{'date': d, 'events': evs | selectattr('date', 'eq', d) | list}] %}
+            {% endfor %}
+            {{ out.days }}
     sensor:
       - name: Kitchen Today Events
         unique_id: kitchen_today_events
@@ -251,6 +314,8 @@ template:
           events: "{{ days[0] }}"
           # [{'title', 'days', 'day', 'who'}], soonest first; see "Countdowns" above.
           countdowns: "{{ countdowns }}"
+          # [{'date', 'events': [{'date', 'sort', 'time', 'title', 'who'}]}]; see "Agenda" above.
+          agenda: "{{ agenda }}"
           # Fridays only: [{'day': 'Saturday', 'events': [...]}, {'day': 'Sunday', ...}].
           weekend: >-
             {% set names = ['Saturday', 'Sunday'] %}

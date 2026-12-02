@@ -4,19 +4,24 @@
 
 {%- set WX = 'weather.whole_house_national_weather_service_kphl' -%}
 
-{#- NWS calls an hour "rainy" even at a 10% chance, so only show rain icons
+{#- Weather icon as an <img>. The icons are Meteocons (MIT license,
+    github.com/basmilius/weather-icons), stored in www/meteocons/ so they load
+    from the Pi; the weather cards size them by tag (h1 img, td img). The
+    width/height attributes are the fallback where that CSS does not reach
+    (the House Glass theme on Home).
+    NWS calls an hour "rainy" even at a 10% chance, so only show rain icons
     once the chance is worth acting on. -#}
 {%- macro wx_icon(cond, pop=100, night=false) -%}
   {%- set wet = ['rainy', 'pouring', 'lightning-rainy', 'snowy', 'snowy-rainy', 'hail', 'lightning'] -%}
   {%- set c = 'cloudy' if cond in wet and pop < 30 else cond -%}
   {%- set m = {
-    'clear-night': 'weather-night', 'cloudy': 'weather-cloudy', 'exceptional': 'alert-circle-outline',
-    'fog': 'weather-fog', 'hail': 'weather-hail', 'lightning': 'weather-lightning',
-    'lightning-rainy': 'weather-lightning-rainy', 'partlycloudy': 'weather-night-partly-cloudy' if night else 'weather-partly-cloudy',
-    'pouring': 'weather-pouring', 'rainy': 'weather-rainy', 'snowy': 'weather-snowy',
-    'snowy-rainy': 'weather-snowy-rainy', 'sunny': 'weather-night' if night else 'weather-sunny',
-    'windy': 'weather-windy', 'windy-variant': 'weather-windy-variant' } -%}
-  mdi:{{ m.get(c, 'weather-cloudy') }}
+    'clear-night': 'clear-night', 'cloudy': 'cloudy', 'exceptional': 'not-available',
+    'fog': 'fog', 'hail': 'hail', 'lightning': 'thunderstorms',
+    'lightning-rainy': 'thunderstorms-rain', 'partlycloudy': 'partly-cloudy-night' if night else 'partly-cloudy-day',
+    'pouring': 'rain', 'rainy': 'rain', 'snowy': 'snow',
+    'snowy-rainy': 'sleet', 'sunny': 'clear-night' if night else 'clear-day',
+    'windy': 'wind', 'windy-variant': 'wind' } -%}
+  <img src="/local/meteocons/{{ m.get(c, 'cloudy') }}.svg" width="48" height="48" alt="">
 {%- endmacro -%}
 
 {%- macro _cond_text(cond) -%}
@@ -143,7 +148,7 @@
   {%- set cond = states(WX) -%}
   {%- set night = is_state('sun.sun', 'below_horizon') -%}
   {%- set now_pop = hourly[0].rain if hourly else 0 -%}
-# <ha-icon icon="{{ wx_icon(cond, now_pop, night) }}"></ha-icon> {{ temp | round(0) | int if temp is number else '—' }}° · {{ _cond_text('cloudy' if cond in ['rainy'] and now_pop < 30 else cond) }}
+# {{ wx_icon(cond, now_pop, night) }} {{ temp | round(0) | int if temp is number else '—' }}° · {{ _cond_text('cloudy' if cond in ['rainy'] and now_pop < 30 else cond) }}
 
 {#- The full panel's 5-day strip already shows today's high and low. -#}
 {% if not (full and daily) %}
@@ -175,7 +180,7 @@
 {% if ns.cells %}
 <table>
 <tr>{% for c in ns.cells %}<td>{{ c.label }}</td>{% endfor %}</tr>
-<tr>{% for c in ns.cells %}<td><ha-icon icon="{{ wx_icon(c.h.cond, c.h.rain, c.h.hour >= 18 or c.h.hour < 7) }}"></ha-icon></td>{% endfor %}</tr>
+<tr>{% for c in ns.cells %}<td>{{ wx_icon(c.h.cond, c.h.rain, c.h.hour >= 18 or c.h.hour < 7) }}</td>{% endfor %}</tr>
 <tr>{% for c in ns.cells %}<td><b>{{ c.temp if c.temp is defined else c.h.temp }}°</b></td>{% endfor %}</tr>
 </table>
 {% endif %}
@@ -185,7 +190,7 @@
 
 <table>
 <tr>{% for d in daily %}<td>{{ 'Today' if loop.first and d.day == now().strftime('%a') else d.day }}</td>{% endfor %}</tr>
-<tr>{% for d in daily %}<td><ha-icon icon="{{ wx_icon(d.cond, d.rain) }}"></ha-icon></td>{% endfor %}</tr>
+<tr>{% for d in daily %}<td>{{ wx_icon(d.cond, d.rain) }}</td>{% endfor %}</tr>
 <tr>{% for d in daily %}{% set is_today = loop.first and d.day == now().strftime('%a') %}<td><b>{{ [d.hi, now_temp] | max if is_today and d.hi is number and now_temp is not none else d.hi }}°</b>{% if d.lo is not none %}<br><small>{{ d.lo }}°</small>{% endif %}</td>{% endfor %}</tr>
 </table>
 {% endif %}
@@ -221,6 +226,55 @@
   {%- if cds | trim %}
 **Coming up**{{ cds }}
   {%- endif -%}
+{%- endmacro -%}
+
+{#- Agenda card (dashboards/components/shared/agenda.yaml) from
+    sensor.kitchen_today_events `agenda`: today, then only the days with
+    something on, this week and next. Free days this week fold into one line.
+    The markdown card strips class and style attributes, so the card styles
+    by tag: the first table is today, and each <font color> is an empty
+    element drawn as the calendar's color bar. Everything is one HTML block
+    with no blank lines, or markdown would break it up. -#}
+{%- set CAL_COLORS = {'matt': '#4fc3f7', 'partner': '#f48fb1', 'family': '#81c784',
+                      'birthday': '#ffb74d', 'holiday': '#b0bec5'} -%}
+{#- How many events fit on the tablet under the game card; later days are dropped. -#}
+{%- set AGENDA_MAX_EVENTS = 6 -%}
+{%- set AGENDA_DAY_MAX = 3 -%}
+{%- macro _agenda_row(label, date, evs, extra) -%}
+<tr><th><small>{{ label }}</small>{{ date.day }}</th><td>
+  {%- for e in evs -%}
+<div><font color="{{ CAL_COLORS.get(e.who, '#9e9e9e') }}"></font><p><small>{{ e.time }}</small>{{ e.title }}</p></div>
+  {%- endfor -%}
+  {%- if not evs %}<em>Nothing on the calendar</em>{% endif -%}
+  {%- if extra %}<small>+{{ extra }} more</small>{% endif -%}
+</td></tr>
+{%- endmacro -%}
+{%- macro agenda(days) -%}
+  {%- set today = now().date() -%}
+  {%- set week_end = today + timedelta(days=7) -%}
+  {%- set first = (days | selectattr('date', 'eq', today | string) | first) or {'events': []} -%}
+  {%- set today_shown = first.events[:AGENDA_DAY_MAX] -%}
+  {%- set ns = namespace(left=AGENDA_MAX_EVENTS - today_shown | length, this_week='', next_week='', busy=[]) -%}
+  {%- for d in days if d.date > today | string -%}
+    {%- set date = strptime(d.date, '%Y-%m-%d').date() -%}
+    {%- set shown = d.events[:[AGENDA_DAY_MAX, ns.left] | min] -%}
+    {%- if shown -%}
+      {%- set ns.left = ns.left - shown | length -%}
+      {%- set row = _agenda_row(date.strftime('%a'), date, shown, d.events | length - shown | length) -%}
+      {%- if date < week_end %}{% set ns.this_week = ns.this_week ~ row %}{% else %}{% set ns.next_week = ns.next_week ~ row %}{% endif -%}
+    {%- endif -%}
+    {%- if date < week_end %}{% set ns.busy = ns.busy + [d.date] %}{% endif -%}
+  {%- endfor -%}
+  {%- set free = namespace(days=[]) -%}
+  {%- for i in range(1, 7) -%}
+    {%- set date = today + timedelta(days=i) -%}
+    {%- if date | string not in ns.busy %}{% set free.days = free.days + [date.strftime('%a')] %}{% endif -%}
+  {%- endfor -%}
+<h4>This week</h4><table>{{ _agenda_row('Today', today, today_shown, first.events | length - today_shown | length) }}</table>
+  {%- if ns.this_week %}<table>{{ ns.this_week }}</table>{% endif -%}
+  {%- if free.days | length == 6 %}<p>Nothing else this week</p>
+  {%- elif free.days %}<p>Free: {{ free.days | join(', ') }}</p>{% endif -%}
+  {%- if ns.next_week %}<h4>Next week</h4><table>{{ ns.next_week }}</table>{% endif -%}
 {%- endmacro -%}
 
 {#- One line for chores, or empty when nothing is due. -#}
