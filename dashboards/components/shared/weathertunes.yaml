@@ -45,7 +45,7 @@ visibility:
     state_not: "on"
 grid_options:
   columns: full
-  rows: 3
+  rows: 2
 card_mod:
   style: |
       ha-card {
