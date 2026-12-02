@@ -4,7 +4,7 @@ subtitle: "{{ now().strftime('%A, %B %-d') }}"
 grid_options:
   rows: auto
   columns: full
-alignment: center
+alignment: start
 card_mod:
   style: |
     ha-card {

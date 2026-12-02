@@ -29,7 +29,8 @@
        'snowy-rainy': 'Wintry mix', 'windy-variant': 'Windy', 'exceptional': 'Severe weather'}.get(cond, cond | replace('-', ' ') | capitalize) -}}
 {%- endmacro -%}
 
-{#- One line on rain for the rest of today (or the next 12 hours at night). -#}
+{#- One line on rain for the rest of today (or the next 12 hours at night).
+    Empty when no rain is expected: the WeatherTunes chart below says so. -#}
 {%- macro rain_line(hourly) -%}
   {%- set late = now().hour >= 20 -%}
   {%- set window = hourly[:12] if late else (hourly | selectattr('hour', '>=', now().hour) | selectattr('hour', '<=', 21) | list) -%}
@@ -37,9 +38,7 @@
   {%- if wet -%}
     {%- set peak = wet | map(attribute='rain') | max -%}
     {%- set first, last = wet[0], wet[-1] -%}
-    {{ '☔ Rain likely' if peak >= 50 else '🌦️ Chance of rain' }} {{ first.t if first == last else first.t ~ '–' ~ last.t }} · up to {{ peak }}%
-  {%- else -%}
-    🌂 No rain expected {{ 'tonight' if late else 'today' }}
+    <ha-icon icon="{{ 'mdi:umbrella' if peak >= 50 else 'mdi:weather-partly-rainy' }}"></ha-icon> {{ 'Rain likely' if peak >= 50 else 'Chance of rain' }} {{ first.t if first == last else first.t ~ '–' ~ last.t }} · up to {{ peak }}%
   {%- endif -%}
 {%- endmacro -%}
 
@@ -154,10 +153,12 @@
 {% if not (full and daily) %}
 ### {% if hi is not none %}High {{ hi }}° · {% endif %}{% if lo is not none %}Low {{ lo }}°{% endif %}
 {%- endif %}
-{%- set wear = states('sensor.commute_weather') %}
+{#- The transit service ends its clothing tip with an emoji; it's dropped
+    for a plain icon that matches the rest of the card. -#}
+{%- set wear = states('sensor.commute_weather') | regex_replace('\\s*[\\U0001F000-\\U0001FFFF\\u2600-\\u27BF\\uFE0F]+$', '') %}
 {%- if wear not in ['unknown', 'unavailable', 'None', ''] %}
 
-### {{ wear }}
+### <ha-icon icon="mdi:hanger"></ha-icon> {{ wear }}
 {%- endif %}
 {%- set advice = weather_advice(hourly) %}
 {%- if advice | trim %}
@@ -165,11 +166,15 @@
 {{ advice }}
 {%- endif %}
 
-**{{ rain_line(hourly) }}**
+{%- set rain = rain_line(hourly) | trim %}
+{%- if rain %}
+
+**{{ rain }}**
+{%- endif %}
 
 {#- Now plus up to three upcoming key times: noon, heading home, evening
     (8 AM next morning once it's late). "Now" shows the measured temperature
-    (the headline's), not this hour's forecast, so the two match. -#}
+    and condition (the headline's), not this hour's forecast, so the two match. -#}
 {%- set ns = namespace(cells=[]) -%}
 {%- if hourly -%}
   {%- set ns.cells = [{'label': 'Now', 'h': hourly[0], 'temp': temp | round(0) | int if temp is number else hourly[0].temp}] -%}
@@ -180,7 +185,7 @@
 {% if ns.cells %}
 <table>
 <tr>{% for c in ns.cells %}<td>{{ c.label }}</td>{% endfor %}</tr>
-<tr>{% for c in ns.cells %}<td>{{ wx_icon(c.h.cond, c.h.rain, c.h.hour >= 18 or c.h.hour < 7) }}</td>{% endfor %}</tr>
+<tr>{% for c in ns.cells %}<td>{{ wx_icon(cond, now_pop, night) if loop.first else wx_icon(c.h.cond, c.h.rain, c.h.hour >= 18 or c.h.hour < 7) }}</td>{% endfor %}</tr>
 <tr>{% for c in ns.cells %}<td><b>{{ c.temp if c.temp is defined else c.h.temp }}°</b></td>{% endfor %}</tr>
 </table>
 {% endif %}
@@ -190,7 +195,10 @@
 
 <table>
 <tr>{% for d in daily %}<td>{{ 'Today' if loop.first and d.day == now().strftime('%a') else d.day }}</td>{% endfor %}</tr>
-<tr>{% for d in daily %}<td>{{ wx_icon(d.cond, d.rain) }}</td>{% endfor %}</tr>
+{#- Today's icon is the sky right now, like the headline (NWS names a whole
+    day after its first part, e.g. "fog" for a foggy morning), unless rain
+    worth showing is still coming. -#}
+<tr>{% for d in daily %}{% set is_today = loop.first and d.day == now().strftime('%a') %}<td>{{ wx_icon(cond, now_pop, night) if is_today and d.rain < 30 else wx_icon(d.cond, d.rain) }}</td>{% endfor %}</tr>
 <tr>{% for d in daily %}{% set is_today = loop.first and d.day == now().strftime('%a') %}<td><b>{{ [d.hi, now_temp] | max if is_today and d.hi is number and now_temp is not none else d.hi }}°</b>{% if d.lo is not none %}<br><small>{{ d.lo }}°</small>{% endif %}</td>{% endfor %}</tr>
 </table>
 {% endif %}
