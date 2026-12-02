@@ -387,6 +387,45 @@ def test_movie_intermission_glow():
     print("  ✓ [Core] test_movie_intermission_glow PASSED")
 
 
+def _glow_sent():
+    return any(
+        c["domain"] == "light" and c["service"] == "turn_on" and
+        c["kwargs"].get("entity_id") == "light.theater_dimmer" and c["kwargs"].get("brightness_pct") == basement.GLOW_PCT
+        for c in spy.calls
+    )
+
+
+def test_batocera_quit_to_menu_glows_before_box_art_updates():
+    """2026-12-02: Batocera went idle while the box art still said "playing" (theater.py
+    updates it about a second later). The menu must glow; that box art isn't a PC game."""
+    setup_clean_environment()
+    state.set("input_select.basement_lighting_mode", "Daily Driver")
+    state.set("binary_sensor.theater_in_use", "on")
+    state.set("sensor.theater_mode", "game")
+    state.set("sensor.batocera_state", "idle")
+    state.set("sensor.gaming_pc_active_game", "Idle / Desktop")
+    state.set("sensor.theater_current_boxart", "art.png")
+    state._attrs["sensor.theater_current_boxart"] = {"state": "playing", "system": "PS2"}
+
+    basement.theater_lighting_sync()
+    mock_task.run_deferred_tasks()
+    assert _glow_sent(), "FAIL: Batocera menu stayed dark while the box art caught up!"
+
+    # A PC game's box art still counts as playing: no glow.
+    setup_clean_environment()
+    state.set("input_select.basement_lighting_mode", "Daily Driver")
+    state.set("binary_sensor.theater_in_use", "on")
+    state.set("sensor.theater_mode", "game")
+    state.set("sensor.batocera_state", "idle")
+    state.set("sensor.theater_current_boxart", "art.png")
+    state._attrs["sensor.theater_current_boxart"] = {"state": "playing", "system": "PC"}
+
+    basement.theater_lighting_sync()
+    mock_task.run_deferred_tasks()
+    assert not _glow_sent(), "FAIL: Glowed during a PC game!"
+    print("  ✓ [Core] test_batocera_quit_to_menu_glows_before_box_art_updates PASSED")
+
+
 def test_adb_off_blip_does_not_flash_glow_mid_movie():
     """ADB reads 'off' for one poll while the Onn is on: the movie stays dark."""
     setup_clean_environment()
@@ -4762,6 +4801,7 @@ if __name__ == "__main__":
         test_play_music_cuts_live_plug_before_onn_wake,
         test_cinema_shield_blackout,
         test_movie_intermission_glow,
+        test_batocera_quit_to_menu_glows_before_box_art_updates,
         test_adb_off_blip_does_not_flash_glow_mid_movie,
         test_adb_player_drives_movie_lighting,
         test_simulated_movie_night_with_onn_poller,

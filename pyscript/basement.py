@@ -953,8 +953,12 @@ def theater_lighting_sync(var_name=None, value=None, old_value=None):
         return
 
     # Is a movie/game actively playing right now?
-    pc_boxart_state = safe_state_getattr(THEATER_BOXART, "state")
-    pc_playing = (pc_boxart_state == "playing") or (
+    # The box art says "playing" for Batocera games too, and theater.py updates it about a
+    # second after Batocera goes idle, so only a PC game's box art counts here. Otherwise a
+    # game quit back to the menu stayed dark instead of glowing (2026-12-02).
+    pc_boxart_playing = (safe_state_getattr(THEATER_BOXART, "state") == "playing"
+                         and safe_state_getattr(THEATER_BOXART, "system") in ["PC", "STEAM"])
+    pc_playing = pc_boxart_playing or (
         parse_pc_active_window(safe_state_get(PC_ACTIVE_WINDOW))[1] == "playing"
     )
     actively_playing = (
