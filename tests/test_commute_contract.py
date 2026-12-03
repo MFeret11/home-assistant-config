@@ -211,11 +211,11 @@ BASE = {
 
 # (name, sensor state, attribute overrides, text expected on AM card, on PM card)
 SCENARIOS = [
-    ("On time", "ok", {}, "Leave by", "On Time"),
+    ("On time", "ok", {}, "Leave by", "On time"),
     ("Service down", "unavailable", None, "Train times unavailable", "Train times unavailable"),
     ("SEPTA error", "error", {"error": "SEPTA trip data unavailable"},
      "Train times unavailable", "Train times unavailable"),
-    ("Leave now", "ok", {"leave_now": True}, "LEAVE NOW", "On Time"),
+    ("Leave now", "ok", {"leave_now": True}, "Leave now", "On time"),
     ("Cancelled", "cancelled", {"is_cancelled": True},
      "next train **5:40PM**", "next train **5:40PM**"),
     ("Connection cancelled (fallback)", "cancelled", {"connection_cancelled": True},
@@ -235,24 +235,24 @@ SCENARIOS = [
      'SEPTA says "Delayed"', 'SEPTA says "Delayed"'),
     ("Missed connection", "missed_connection",
      {"missed_connection": True, "total_delay_minutes": 30, "actual_arrival_time": "6:45PM"},
-     "Misses the planned connection", "MISSED CONNECTION"),
+     "Misses the planned connection", "Missed connection"),
     ("Tight connection", "at_risk", {"at_risk": True}, "Tight connection", "Tight connection"),
     ("Delayed 10 min", "delayed", {"total_delay_minutes": 10, "delayed": True},
      "10 min late", "Delayed 10 min"),
     ("Minor delay", "ok", {"total_delay_minutes": 4}, "4 min late", "Delayed 4 min"),
     ("Stale data", "ok", {"data_stale": True}, "few minutes ago", "few minutes ago"),
     ("Line alert", "alert", {"service_alerts": ["Line A: Suspended near Center Station"]},
-     "🚨 **Line A: Suspended near Center Station**", "🚨 **Line A: Suspended near Center Station**"),
+     'alert-circle-outline"></ha-icon> Line A: Suspended near Center Station', 'alert-circle-outline"></ha-icon> Line A: Suspended near Center Station'),
     ("Line alert never reads as on time", "alert", {"service_alerts": ["Line A: Suspended"]},
-     "check the alert above", "# 🚨 Service alert"),
+     "check the alert above", '# <ha-icon icon="mdi:alert-circle-outline"></ha-icon> Service alert'),
     ("Line alert while SEPTA is down", "error",
      {"error": "SEPTA trip data unavailable", "service_alerts": ["Line A: Suspended"]},
-     "🚨 **Line A: Suspended**", "🚨 **Line A: Suspended**"),
+     'alert-circle-outline"></ha-icon> Line A: Suspended', 'alert-circle-outline"></ha-icon> Line A: Suspended'),
     ("Next train shown", "ok", {"backup_train_departure": "5:55PM"},
-     "Next train after this one: 5:55PM", "On Time"),
+     "Next train after this one: 5:55PM", "On time"),
     ("Direct trip", "ok", {"trip_type": "direct", "connection_station": None,
                            "connection_train": None, "connection_line": None},
-     "On time", "On Time"),
+     "On time", "On time"),
 ]
 
 
@@ -300,10 +300,10 @@ def test_commute_card_rendering_matrix():
     weather = {"morning_warning": "Heavy rain around 7AM", "evening_warning": "Rain likely (60%)"}
     am = _render(cards["am"]["content"], "ok", BASE, weather)
     pm = _render(cards["pm"]["content"], "ok", BASE, weather)
-    assert "☔ Heavy rain around 7AM" in am, am
-    assert "☔ Rain likely (60%) on the way home" in pm, pm
+    assert 'umbrella"></ha-icon> Heavy rain around 7AM' in am, am
+    assert 'umbrella"></ha-icon> Rain likely (60%) on the way home' in pm, pm
     dry = _render(cards["am"]["content"], "ok", BASE, {"morning_warning": None})
-    assert "☔" not in dry and "None" not in dry, dry
+    assert "mdi:umbrella" not in dry and "None" not in dry, dry
     print("    ✓ Weather warnings")
 
     # GPS: the train the commuter is on, and a plain "home" once they are back.
@@ -317,7 +317,7 @@ def test_commute_card_rendering_matrix():
     gone = _render(cards["am"]["content"], "ok", {**BASE, "already_departed": True})
     assert "has left" in gone and "Leave by" not in gone, gone
     home = _render(cards["pm"]["content"], "ok", {**BASE, "rider_home": True})
-    assert "🏡 Home" in home and "Train " not in home, home
+    assert 'mdi:home"></ha-icon> Home' in home and "Train " not in home, home
     print("    ✓ Rider location")
 
     red = "rgba(244, 67, 54, 0.4)"
@@ -327,6 +327,12 @@ def test_commute_card_rendering_matrix():
         assert red in _render(style, "alert", alert), f"{window} card not red for a line alert"
         assert red not in _render(style, "ok", BASE), f"{window} card red with nothing wrong"
     print("    ✓ Card turns red for a line alert")
+
+    # The status heading comes first and the alert text sits under it.
+    for window, heading in (("am", "Leave by"), ("pm", "Service alert")):
+        text = _render(cards[window]["content"], "alert", alert)
+        assert text.index(heading) < text.index("Line A: Suspended"), text
+    print("    ✓ Alerts sit under the heading")
 
     # (scenario, expected AM level, expected PM level)
     levels = [

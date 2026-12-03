@@ -19,63 +19,63 @@ content: >-
   {% set backup = c.get('backup_train_departure') %}
 
 
-  {% for a in (c.get('service_alerts') or [])[:2] %}
-    🚨 **{{ a | truncate(160) }}**
-  {% endfor %}
-
   {% if no_data %}
-    # ⚠️ Train times unavailable
+    # <ha-icon icon="mdi:alert"></ha-icon> Train times unavailable
 
     ### Check SEPTA before heading out
   {% elif c.get('is_cancelled', false) %}
-    # ❌ TRAIN CANCELLED
+    # <ha-icon icon="mdi:close-circle"></ha-icon> Train cancelled
 
     ### Train {{ c.get('origin_train') }} is cancelled · next train **{{ backup or 'check SEPTA' }}**
   {% elif c.get('connection_cancelled', false) %}
-    # ❌ CONNECTION CANCELLED
+    # <ha-icon icon="mdi:close-circle"></ha-icon> Connection cancelled
 
     ### Train {{ c.get('connection_train') }} at {{ c.get('connection_station') }} is cancelled · next train **{{ backup or 'check SEPTA' }}**
   {% elif c.get('is_stalled', false) %}
-    # ⚠️ TRAIN STALLED
+    # <ha-icon icon="mdi:alert"></ha-icon> Train stalled
 
     ### Train {{ c.get('origin_train') }} stopped at {{ c.get('origin_current_stop') or 'its last stop' }} (~{{ c.get('stall_minutes', 0) }}m)
   {% elif c.get('connection_is_stalled', false) %}
-    # ⚠️ CONNECTION STALLED
+    # <ha-icon icon="mdi:alert"></ha-icon> Connection stalled
 
     ### Train {{ c.get('connection_train') }} stopped at {{ c.get('connection_current_stop') or 'its last stop' }} (~{{ c.get('connection_stall_minutes', 0) }}m)
   {% elif c.get('rider_on_train') and c.get('rider_on_train') == c.get('origin_train') %}
-    # 🚆 On train {{ c.get('origin_train') }}
+    # <ha-icon icon="mdi:train"></ha-icon> On train {{ c.get('origin_train') }}
 
     ### Arrives **{{ c.get('actual_arrival_time', '—') }}**
   {% elif c.get('already_departed', false) %}
-    # 🚆 Train {{ c.get('origin_train') }} has left
+    # <ha-icon icon="mdi:train"></ha-icon> Train {{ c.get('origin_train') }} has left
 
     ### Departed **{{ c.get('origin_actual_departure_time', '—') }}**
   {% elif c.get('leave_now', false) %}
-    # 🚨 LEAVE NOW
+    # <ha-icon icon="mdi:alert-octagon"></ha-icon> Leave now
 
     ### Train {{ c.get('origin_train') }}{{ track }} departs at **{{ c.get('origin_actual_departure_time', '—') }}**
   {% else %}
-    # 🕐 Leave by **{{ c.get('leave_by_time', '—') }}**
+    # <ha-icon icon="mdi:clock-outline"></ha-icon> Leave by **{{ c.get('leave_by_time', '—') }}**
 
     ### Train {{ c.get('origin_train') }}{{ track }} · Departs **{{ c.get('origin_actual_departure_time', '—') }}**
   {% endif %}
 
+  {% for a in (c.get('service_alerts') or [])[:2] %}
+    <ha-icon icon="mdi:alert-circle-outline"></ha-icon> {{ a | truncate(160) }}
+  {% endfor %}
+
   {% if not no_data and not c.get('is_cancelled', false) and not c.get('connection_cancelled', false) %}
     {% if c.get('origin_delay_unknown', false) or c.get('connection_delay_unknown', false) %}
-    ⚠️ SEPTA says "{{ c.get('origin_delay_text') if c.get('origin_delay_unknown', false) else c.get('connection_delay_text') }}" for train {{ c.get('origin_train') if c.get('origin_delay_unknown', false) else c.get('connection_train') }}, not a delay estimate. Check SEPTA.
+    <ha-icon icon="mdi:alert"></ha-icon> SEPTA says "{{ c.get('origin_delay_text') if c.get('origin_delay_unknown', false) else c.get('connection_delay_text') }}" for train {{ c.get('origin_train') if c.get('origin_delay_unknown', false) else c.get('connection_train') }}, not a delay estimate. Check SEPTA.
     {% elif c.get('planned_connection_cancelled', false) %}
-    ❌ Usual connection (train {{ c.get('planned_connection_train') }}) cancelled · take train {{ c.get('connection_train') }} at {{ c.get('connection_actual_departure_time') }} · arrive {{ c.get('actual_arrival_time') }}
+    <ha-icon icon="mdi:close-circle"></ha-icon> Usual connection (train {{ c.get('planned_connection_train') }}) cancelled · take train {{ c.get('connection_train') }} at {{ c.get('connection_actual_departure_time') }} · arrive {{ c.get('actual_arrival_time') }}
     {% elif c.get('missed_connection', false) %}
-    🚨 Misses the planned connection · next is train {{ c.get('connection_train') }} at {{ c.get('connection_actual_departure_time') }} · arrive {{ c.get('actual_arrival_time') }}
+    <ha-icon icon="mdi:alert-octagon"></ha-icon> Misses the planned connection · next is train {{ c.get('connection_train') }} at {{ c.get('connection_actual_departure_time') }} · arrive {{ c.get('actual_arrival_time') }}
     {% elif c.get('at_risk', false) %}
-    ⚠️ Tight connection at {{ c.get('connection_station') }} · arrive {{ c.get('actual_arrival_time') }}
+    <ha-icon icon="mdi:alert"></ha-icon> Tight connection at {{ c.get('connection_station') }} · arrive {{ c.get('actual_arrival_time') }}
     {% elif delay > 0 %}
-    {{ '🔴' if delay >= 10 else '🟡' }} {{ delay }} min late · arrive {{ c.get('actual_arrival_time') }}
+    <ha-icon icon="{{ 'mdi:clock-alert' if delay >= 10 else 'mdi:clock-alert-outline' }}"></ha-icon> {{ delay }} min late · arrive {{ c.get('actual_arrival_time') }}
     {% elif c.get('service_alerts') %}
     SEPTA lists this train on time, but check the alert above · arrive {{ c.get('actual_arrival_time') }}
     {% else %}
-    🟢 On time · arrive {{ c.get('actual_arrival_time') }}
+    <ha-icon icon="mdi:check-circle"></ha-icon> On time · arrive {{ c.get('actual_arrival_time') }}
     {% endif %}
     {% if backup %}
     Next train after this one: {{ backup }}
@@ -83,18 +83,18 @@ content: >-
   {% endif %}
 
   {% if c.get('transfer_fallback', false) %}
-    🔀 No connection at {{ c.get('preferred_transfer_station') }} right now · change at **{{ c.get('connection_station') }}**
+    <ha-icon icon="mdi:swap-horizontal"></ha-icon> No connection at {{ c.get('preferred_transfer_station') }} right now · change at **{{ c.get('connection_station') }}**
   {% endif %}
 
   {% if c.get('data_stale', false) %}
-    ⏳ SEPTA didn't respond just now; times are from a few minutes ago.
+    <ha-icon icon="mdi:timer-sand"></ha-icon> SEPTA didn't respond just now; times are from a few minutes ago.
   {% endif %}
 
 
   {% if w.get('morning_warning') %}
     ---
 
-    ☔ {{ w.get('morning_warning') }}
+    <ha-icon icon="mdi:umbrella"></ha-icon> {{ w.get('morning_warning') }}
   {% endif %}
 grid_options:
   columns: full
@@ -105,7 +105,7 @@ card_mod:
       ha-card {
         font-size: 22px;
         line-height: 1.35;
-        text-align: center;
+        text-align: left;
         padding: 18px 14px;
         {% set level = states('sensor.commute_am_severity') %}
         {% set is_alert = level == 'alert' %}
@@ -119,9 +119,16 @@ card_mod:
       ha-markdown { zoom: var(--shared-card-scale, 1); }
     # Headings sit inside ha-markdown's shadow root.
     ha-markdown $: |
-      :host { text-align: center; }
+      :host { text-align: left; }
       h1 { font-size: 34px !important; margin: 0 0 6px 0 !important; font-weight: 700; }
       h3 { font-size: 22px !important; margin: 0 0 8px 0 !important; opacity: 0.9; }
+      /* Status icons (the cards use mdi icons, not emoji); the red/amber/green
+         ones are picked by icon name, since markdown drops class and style. */
+      ha-icon { --mdc-icon-size: 24px; vertical-align: -3px; margin-right: 4px; }
+      h1 ha-icon { --mdc-icon-size: 34px; vertical-align: -2px; margin-right: 6px; }
+      ha-icon[icon="mdi:check-circle"] { color: #4caf50; }
+      ha-icon[icon="mdi:clock-alert-outline"], ha-icon[icon="mdi:alert"] { color: #ffb300; }
+      ha-icon[icon="mdi:clock-alert"], ha-icon[icon="mdi:close-circle"], ha-icon[icon="mdi:alert-octagon"], ha-icon[icon="mdi:alert-circle-outline"] { color: #ff6e60; }
       hr { border: none; border-top: 1px solid rgba(255, 255, 255, 0.12); margin: 10px 0; }
 visibility:
   - condition: state

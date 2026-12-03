@@ -144,9 +144,11 @@
   {#- Today's high is never shown below the temperature right now. -#}
   {%- set now_temp = temp | round(0) | int if temp is number else none -%}
   {%- if hi is number and now_temp is not none %}{% set hi = [hi, now_temp] | max %}{% endif -%}
-  {%- set cond = states(WX) -%}
-  {%- set night = is_state('sun.sun', 'below_horizon') -%}
   {%- set now_pop = hourly[0].rain if hourly else 0 -%}
+  {#- NWS sometimes has no current condition; this hour's forecast stands in. -#}
+  {%- set cond = states(WX) -%}
+  {%- if cond in ['unknown', 'unavailable'] and hourly %}{% set cond = hourly[0].cond %}{% endif -%}
+  {%- set night = is_state('sun.sun', 'below_horizon') -%}
 # {{ wx_icon(cond, now_pop, night) }} {{ temp | round(0) | int if temp is number else '—' }}° · {{ _cond_text('cloudy' if cond in ['rainy'] and now_pop < 30 else cond) }}
 
 {#- The full panel's 5-day strip already shows today's high and low. -#}
