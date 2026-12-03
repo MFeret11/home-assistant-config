@@ -155,12 +155,21 @@
 {% if not (full and daily) %}
 ### {% if hi is not none %}High {{ hi }}° · {% endif %}{% if lo is not none %}Low {{ lo }}°{% endif %}
 {%- endif %}
-{#- The transit service ends its clothing tip with an emoji; it's dropped
-    for a plain icon that matches the rest of the card. -#}
+{#- The transit service ends its clothing tip with an emoji; it's swapped
+    for a plain icon that matches the rest of the card, picked from the tip's
+    words (first match wins). -#}
+{%- set WEAR_ICONS = [
+  ('Freezing', 'mdi:snowflake-alert'), ('Snow', 'mdi:snowflake'),
+  ('Raincoat', 'mdi:umbrella-outline'), ('layers', 'mdi:layers-outline'),
+  ('Heavy winter', 'mdi:snowflake-thermometer'), ('Warm coat', 'mdi:thermometer-low'),
+  ('Light jacket', 'mdi:thermometer'), ('T-shirt', 'mdi:tshirt-crew-outline'),
+  ('Summer', 'mdi:sunglasses') ] -%}
 {%- set wear = states('sensor.commute_weather') | regex_replace('\\s*[\\U0001F000-\\U0001FFFF\\u2600-\\u27BF\\uFE0F]+$', '') %}
 {%- if wear not in ['unknown', 'unavailable', 'None', ''] %}
+{%- set wi = namespace(icon='mdi:tshirt-crew-outline') %}
+{%- for word, icon in WEAR_ICONS | reverse if word in wear %}{% set wi.icon = icon %}{% endfor %}
 
-### <ha-icon icon="mdi:hanger"></ha-icon> {{ wear }}
+### <ha-icon icon="{{ wi.icon }}"></ha-icon> {{ wear }}
 {%- endif %}
 {%- set advice = weather_advice(hourly) %}
 {%- if advice | trim %}
