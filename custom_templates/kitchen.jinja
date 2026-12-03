@@ -161,7 +161,7 @@
 {%- set WEAR_ICONS = [
   ('Freezing', 'mdi:snowflake-alert'), ('Snow', 'mdi:snowflake'),
   ('Raincoat', 'mdi:umbrella-outline'), ('layers', 'mdi:layers-outline'),
-  ('Heavy winter', 'mdi:head-snowflake-outline'), ('Warm coat', 'mdi:thermometer-low'),
+  ('Heavy winter', 'mdi:snowflake-thermometer'), ('Warm coat', 'mdi:thermometer-low'),
   ('Light jacket', 'mdi:thermometer'), ('T-shirt', 'mdi:tshirt-crew-outline'),
   ('Summer', 'mdi:sunglasses') ] -%}
 {%- set wear = states('sensor.commute_weather') | regex_replace('\\s*[\\U0001F000-\\U0001FFFF\\u2600-\\u27BF\\uFE0F]+$', '') %}
