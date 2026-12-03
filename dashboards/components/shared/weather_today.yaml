@@ -17,11 +17,11 @@ card_mod:
     # Headings and tables sit inside ha-markdown's shadow root.
     ha-markdown $: |
       :host { text-align: left; }
-      h1 { font-size: 44px !important; white-space: nowrap; line-height: 1.1 !important; margin: 0 0 4px 0 !important; font-weight: 700; }
+      h1 { font-size: 36px !important; line-height: 1.1 !important; margin: 0 0 4px 0 !important; font-weight: 700; }
       /* Meteocons have empty space around the drawing, so they are drawn
          bigger than the text and pulled in with negative margins. */
       h1 { display: flex; align-items: center; justify-content: flex-start; gap: 6px; }
-      h1 img { width: 112px; height: 112px; margin: -28px -12px -28px -22px; }
+      h1 img { flex: none; width: 84px; height: 84px; margin: -24px -8px -24px -16px; }
       h3 { font-size: 22px !important; margin: 0 0 8px 0 !important; opacity: 0.85; font-weight: 500; }
       /* Icons on the clothing and rain lines. */
       h3 ha-icon, p ha-icon { --mdc-icon-size: 24px; vertical-align: -3px; margin-right: 4px; opacity: 0.85; }
