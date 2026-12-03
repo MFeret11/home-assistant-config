@@ -77,53 +77,6 @@
   {%- endif -%}
 {%- endmacro -%}
 
-{#- Calendar icons picked from words in the event title (whole words, any
-    case). First match wins, so holidays come before meals
-    ("Thanksgiving dinner" gets the turkey); no match shows no icon. -#}
-{%- set EVENT_ICONS = [
-  ('thanksgiving', 'mdi:food-turkey'),
-  ('christmas', 'mdi:pine-tree'),
-  ('halloween', 'mdi:halloween'),
-  ('birthday|bday', 'mdi:cake-variant'),
-  ('anniversary', 'mdi:heart-outline'),
-  ('wedding', 'mdi:ring'),
-  ('dentist|orthodontist', 'mdi:tooth-outline'),
-  ('doctor|dr|checkup|physical', 'mdi:stethoscope'),
-  ('vet', 'mdi:paw'),
-  ('haircut|barber', 'mdi:content-cut'),
-  ('flight|airport', 'mdi:airplane'),
-  ('trip|vacation|beach', 'mdi:bag-suitcase'),
-  ('gym|workout|yoga', 'mdi:dumbbell'),
-  ('dinner|lunch|brunch|breakfast', 'mdi:silverware-fork-knife'),
-  ('concert', 'mdi:music'),
-  ('party', 'mdi:party-popper'),
-  ('trash|recycling', 'mdi:trash-can-outline')
-] -%}
-{%- macro event_icon(title) -%}
-  {%- set t = (title or '') | lower -%}
-  {%- set ns = namespace(icon='') -%}
-  {%- for words, icon in EVENT_ICONS if not ns.icon and t is search('\\b(' ~ words ~ ')\\b') -%}
-    {%- set ns.icon = icon -%}
-  {%- endfor -%}
-  {%- if ns.icon %}<ha-icon icon="{{ ns.icon }}"></ha-icon> {% endif -%}
-{%- endmacro -%}
-
-{#- One event line: calendar dot, keyword icon (not on the birthday
-    calendar, whose dot is already a cake), time, title. -#}
-{%- set CAL_DOTS = {'matt': '🔵', 'partner': '🩷', 'family': '🟢', 'birthday': '🎂'} -%}
-{%- macro event_line(e) -%}
-{{ CAL_DOTS.get(e.who, '📅') }} {% if e.who != 'birthday' %}{{ event_icon(e.title) }}{% endif %}{% if e.time %}**{{ e.time }}** {% endif %}{{ e.title }}
-{%- endmacro -%}
-
-{#- Countdown lines (sensor.kitchen_today_events `countdowns`), up to `limit`.
-    Skips anything `min_days` away or closer, for lists that already show it. -#}
-{%- macro countdown_lines(limit=2, min_days=0) -%}
-  {%- set cds = (state_attr('sensor.kitchen_today_events', 'countdowns') or []) | selectattr('days', '>', min_days) | list -%}
-  {%- for c in cds[:limit] %}
-{{ CAL_DOTS.get(c.who, '📅') }} <ha-icon icon="mdi:flag-outline"></ha-icon> **{{ c.title }}** {{ 'tomorrow' if c.days == 1 else 'in ' ~ c.days ~ ' days' }} · {{ c.day }}
-  {%- endfor -%}
-{%- endmacro -%}
-
 {#- Attention chips for the top of Home and the kitchen page (sensor.house_attention).
     The markdown card strips class attributes, so the card styles them by tag:
     every span is a chip (dashboards/components/shared/attention.yaml). -#}
@@ -215,38 +168,6 @@
 {% endif %}
 {%- endmacro -%}
 
-{#- Today's events as short lines, then any countdowns. -#}
-{%- macro today_events(limit=4) -%}
-  {%- set evs = state_attr('sensor.kitchen_today_events', 'events') or [] -%}
-  {%- for e in evs[:limit] -%}
-{{ event_line(e) }}
-{% endfor -%}
-  {%- if evs | length > limit %}…and {{ evs | length - limit }} more{% endif -%}
-  {%- if not evs %}Nothing on the calendar{% endif -%}
-  {{- countdown_lines(2) -}}
-{%- endmacro -%}
-
-{#- Fridays: today, Saturday and Sunday in one list (the weekend attribute
-    is only filled on Fridays). Each day shows up to `limit` events, then
-    countdowns to anything after Sunday. -#}
-{%- macro weekend_events(limit=4) -%}
-  {%- set today = {'day': 'Today', 'events': state_attr('sensor.kitchen_today_events', 'events') or []} -%}
-  {%- for d in [today] + (state_attr('sensor.kitchen_today_events', 'weekend') or []) -%}
-**{{ d.day }}**
-{% for e in d.events[:limit] -%}
-{{ event_line(e) }}
-{% endfor -%}
-{%- if d.events | length > limit %}…and {{ d.events | length - limit }} more
-{% endif -%}
-{%- if not d.events %}Nothing planned yet
-{% endif %}
-{% endfor -%}
-  {%- set cds = countdown_lines(2, 2) -%}
-  {%- if cds | trim %}
-**Coming up**{{ cds }}
-  {%- endif -%}
-{%- endmacro -%}
-
 {#- Agenda card (dashboards/components/shared/agenda.yaml) from
     sensor.kitchen_today_events `agenda`: today, then only the days with
     something on, this week and next. Free days this week fold into one line.
@@ -294,6 +215,32 @@
   {%- if free.days | length == 6 %}<p>Nothing else this week</p>
   {%- elif free.days %}<p><small>Free</small>{% for d in free.days %}<b>{{ d }}</b>{% endfor %}</p>{% endif -%}
   {%- if ns.next_week %}<h4>Next week</h4><table>{{ ns.next_week }}</table>{% endif -%}
+{%- endmacro -%}
+
+{#- Morning event cards (today_events.yaml; on Fridays weekend_events.yaml),
+    drawn with the agenda's rows and styles (agenda_style.yaml): today, the
+    weekend on Fridays, then up to two countdowns. -#}
+{%- macro morning_agenda(limit=4, weekend=false) -%}
+  {%- set today = now().date() -%}
+  {%- set evs = state_attr('sensor.kitchen_today_events', 'events') or [] -%}
+<table>{{ _agenda_row('Today', today, evs[:limit], evs | length - evs[:limit] | length) }}</table>
+  {%- if weekend -%}
+    {%- set rows = namespace(html='') -%}
+    {%- for d in state_attr('sensor.kitchen_today_events', 'weekend') or [] -%}
+      {%- set date = today + timedelta(days=loop.index) -%}
+      {%- set rows.html = rows.html ~ _agenda_row(date.strftime('%a'), date, d.events[:limit], d.events | length - d.events[:limit] | length) -%}
+    {%- endfor -%}
+    {%- if rows.html %}<h4>This weekend</h4><table>{{ rows.html }}</table>{% endif -%}
+  {%- endif -%}
+  {%- set cds = (state_attr('sensor.kitchen_today_events', 'countdowns') or []) | selectattr('days', '>', 2 if weekend else 0) | list -%}
+  {%- if cds -%}
+    {%- set rows = namespace(html='') -%}
+    {%- for c in cds[:2] -%}
+      {%- set date = today + timedelta(days=c.days) -%}
+      {%- set rows.html = rows.html ~ _agenda_row(date.strftime('%a'), date, [{'time': 'Tomorrow' if c.days == 1 else 'In ' ~ c.days ~ ' days', 'title': c.title, 'who': c.who}], 0) -%}
+    {%- endfor -%}
+<h4>Coming up</h4><table>{{ rows.html }}</table>
+  {%- endif -%}
 {%- endmacro -%}
 
 {#- One line for chores, or empty when nothing is due. -#}

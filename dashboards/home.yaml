@@ -589,7 +589,7 @@ views:
           # kitchen tablet (see dashboards/components/shared/weathertunes.yaml for
           # how the page is rendered and versioned). Tap it to play.
           - type: iframe
-            url: /local/weathertunes/kitchen.html?kitchen&widget&v=4
+            url: /local/weathertunes/kitchen.html?kitchen&widget&units=us&v=4
             allow: autoplay
             # Two rows: at phone width the cover then fills the card's height.
             grid_options:

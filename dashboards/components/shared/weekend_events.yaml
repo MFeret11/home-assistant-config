@@ -3,9 +3,7 @@
 # today_events.yaml, which is hidden on Fridays.
 type: markdown
 content: >-
-  {% from 'kitchen.jinja' import weekend_events %}### This weekend
-
-  {{ weekend_events(4) }}
+  {% from 'kitchen.jinja' import morning_agenda %}{{ morning_agenda(4, true) }}
 visibility:
   - condition: time
     weekdays: [fri]
@@ -16,12 +14,12 @@ card_mod:
   style:
     .: |
       ha-card {
-        padding: 14px 20px;
-        font-size: 22px;
-        line-height: 1.5;
+        border-radius: 22px !important;
+        background: rgba(255, 255, 255, 0.04) !important;
+        border: 1px solid rgba(255, 255, 255, 0.08) !important;
+        box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
+        padding: 8px 6px 4px;
+        color: var(--primary-text-color);
       }
-    ha-markdown $: |
-      h3 { font-size: 18px !important; margin: 0 0 4px 0 !important; opacity: 0.7; text-transform: uppercase; letter-spacing: 0.08em; }
-      p { margin: 0 0 10px 0 !important; }
-      /* Keyword and countdown icons (kitchen.jinja event_icon()). */
-      p ha-icon { --mdc-icon-size: 22px; vertical-align: -3px; opacity: 0.85; }
+    # Same rows as the agenda card (agenda.yaml).
+    ha-markdown $: !include agenda_style.yaml
