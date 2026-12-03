@@ -43,5 +43,7 @@ card_mod:
       td p small { display: block; font-size: 15px; color: #9b9da2; font-variant-numeric: tabular-nums; }
       td em { font-style: normal; font-size: 18px; color: #8d8f94; padding-left: 2px; }
       td > small { display: block; margin: 6px 0 0 16px; font-size: 15px; color: #8d8f94; }
-      /* "Free: Wed, Thu, Sat" line under this week. */
-      table + p { margin: 0 !important; padding: 8px 2px 0; border-top: 1px solid rgba(255, 255, 255, 0.06); font-size: 15px; color: #a0a2a7; }
+      /* Free days under this week: a small label, then each day as a soft green pill. */
+      table + p { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 !important; padding: 10px 2px 0; border-top: 1px solid rgba(255, 255, 255, 0.06); font-size: 15px; color: #a0a2a7; }
+      table + p small { margin-right: 4px; font-size: 13px; font-weight: 500; letter-spacing: 0.09em; text-transform: uppercase; color: #8d8f94; }
+      table + p b { padding: 3px 12px; border-radius: 999px; background: rgba(129, 199, 132, 0.14); color: #a5d6a7; font-size: 15px; font-weight: 500; }

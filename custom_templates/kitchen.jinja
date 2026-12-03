@@ -292,7 +292,7 @@
 <h4>This week</h4><table>{{ _agenda_row('Today', today, today_shown, first.events | length - today_shown | length) }}</table>
   {%- if ns.this_week %}<table>{{ ns.this_week }}</table>{% endif -%}
   {%- if free.days | length == 6 %}<p>Nothing else this week</p>
-  {%- elif free.days %}<p>Free: {{ free.days | join(', ') }}</p>{% endif -%}
+  {%- elif free.days %}<p><small>Free</small>{% for d in free.days %}<b>{{ d }}</b>{% endfor %}</p>{% endif -%}
   {%- if ns.next_week %}<h4>Next week</h4><table>{{ ns.next_week }}</table>{% endif -%}
 {%- endmacro -%}
 
