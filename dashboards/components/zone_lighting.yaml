@@ -73,7 +73,7 @@ cards:
     card_type: button
     button_type: slider
     entity: light.zigbee_basement_lights
-    name: Lounge & Bar (9 Bulbs)
+    name: Lounge & Bar
     icon: mdi:sofa
     show_state: true
     hold_action:
@@ -120,7 +120,7 @@ cards:
     card_type: button
     button_type: slider
     entity: light.theater_lights
-    name: Theater Lights
+    name: Theater lights
     icon: mdi:theater
     show_state: true
     sub_button:
@@ -151,7 +151,7 @@ cards:
     card_type: button
     button_type: slider
     entity: light.stairlights
-    name: Stairlights (3 Bulbs)
+    name: Stair lights
     icon: mdi:stairs
     show_state: true
     hold_action:

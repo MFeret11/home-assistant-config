@@ -73,7 +73,7 @@ theater_mode_button:
                 {% set active = is_state('sensor.theater_mode', '[[mode]]') and is_state('binary_sensor.theater_in_use', 'on') %}
                 background: {{ '[[bg_gradient]]' if active else 'rgba(255, 255, 255, 0.03)' }} !important;
                 border: {{ '2px solid rgba(255, 255, 255, 0.95) !important; box-shadow: 0 0 14px [[glow_color]], inset 0 1px 1px rgba(255, 255, 255, 0.6);' if active else '1px solid rgba(255, 255, 255, 0.08) !important;' }}
-                opacity: {{ '1.0' if active else '0.55' }};
+                opacity: {{ '1.0' if active else '0.85' }};  {# not lower: with the theater off, all four would look disabled #}
                 border-radius: 16px;
                 padding: 6px 2px !important;
                 margin: 0 !important;

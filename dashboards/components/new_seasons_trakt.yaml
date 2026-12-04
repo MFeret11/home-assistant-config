@@ -33,6 +33,8 @@ card:
           backdrop-filter: blur(16px);
           box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
           padding: 10px 16px !important;
+          /* Same gap above it as between the Lighting and Theater sections. */
+          margin-top: 16px !important;
         }
       # The list sits inside ha-markdown's shadow root. The markdown card strips class
       # attributes here, so style by tag: h4 = heading, first td = show,
