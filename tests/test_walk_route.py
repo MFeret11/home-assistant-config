@@ -24,19 +24,26 @@ CASES = {
     "two steps, street names kept, extra notes dropped": (
         answer("350s", ("Head north on S 15th St toward Market St", 240),
                ("Turn right onto Market St\nDestination will be on the right", 110)),
-        ("North on S 15th St · 4 min, then right onto Market St · 2 min", 6)),
+        ("North on S 15th St → right on Market St", 6)),
     "Google's real answer, City Hall to Suburban Station (2026-11-29)": (
         answer("402s", ("Head west toward N 15th St", 107), ("Turn right onto N 15th St", 102),
                ("Turn left onto John F Kennedy Blvd\nDestination will be on the left", 194)),
-        ("West toward N 15th St · 2 min, then right onto N 15th St · 2 min, "
-         "then left onto John F Kennedy Blvd · 3 min", 7)),
+        ("West → right on N 15th St → left on John F Kennedy Blvd", 7)),
     "a step with no instruction counts toward the one before": (
         answer("180s", ("Head east on Arch St", 60), (None, 120)),
-        ("East on Arch St · 3 min", 3)),
+        ("East on Arch St", 3)),
     "more than three steps ends with …": (
         answer("301s", ("Head west on Vine St", 60), ("Turn left onto N 16th St", 60),
                ("Slight right", 10), ("Turn left", 171)),
-        ("West on Vine St · 1 min, then left onto N 16th St · 1 min, then slight right · 1 min …", 6)),
+        ("West on Vine St → left on N 16th St → slight right → …", 6)),
+    "a second road name after / is dropped (2026-12-03 card)": (
+        answer("250s", ("Head west toward N 16th St/State Rte 3027", 40),
+               ("Turn left onto N 16th St/State Rte 3027", 50),
+               ("Turn right onto John F Kennedy Blvd\nDestination will be on the right", 160)),
+        ("West → left on N 16th St → right on John F Kennedy Blvd", 5)),
+    "a turn toward a street keeps it": (
+        answer("120s", ("Head south on S 17th St", 60), ("Slight left toward Market St", 60)),
+        ("South on S 17th St → slight left toward Market St", 2)),
     "no route": ({}, None),
     "empty routes": ({"routes": []}, None),
     "an error answer": ({"error": {"code": 403, "status": "PERMISSION_DENIED"}}, None),

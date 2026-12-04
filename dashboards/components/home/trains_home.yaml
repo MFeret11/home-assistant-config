@@ -1,7 +1,8 @@
 # "Trains home": shown while I am in Center City
 # (binary_sensor.in_center_city, from GPS in pyscript/city_trains.py). One tap
 # asks SEPTA for the next trains home from the Center City station nearest me.
-# The button shows a rough walk (time and compass direction) from my position;
+# The button shows a rough walk (time and compass direction) from my position,
+# then the checked walk time once trains are shown;
 # the answer adds Google's street directions and walk time, or the compass
 # direction if Google doesn't answer. It shows below for 20 minutes; nothing
 # polls in between. The markup is shared with the kitchen's "Trains to the
@@ -14,7 +15,9 @@
     {% set where = state_attr('binary_sensor.in_center_city', 'station') %}
     {% set walk = state_attr('binary_sensor.in_center_city', 'walk_minutes') %}
     {% set way = state_attr('binary_sensor.in_center_city', 'direction') %}
+    {% set checked = state_attr('sensor.trains_home', 'walk_minutes') if s == 'ready' else none %}
     {% if s == 'loading' %}Checking SEPTA…
+    {% elif where and checked %}From {{ where }} · {{ checked }} min walk
     {% elif where %}From {{ where }} · ~{{ walk }} min walk{{ ' ' ~ way if way else '' }}
     {% else %}Tap for the next trains{% endif %}
   icon: mdi:home-import-outline

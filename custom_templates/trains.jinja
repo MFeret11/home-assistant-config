@@ -5,6 +5,8 @@
     station). In a markdown card:
       {% from 'trains.jinja' import trains_card %}{{ trains_card('sensor.city_trains', '🚆 To Suburban Station') }}
     After editing, run homeassistant.reload_custom_templates. -#}
+{#- The service sends "8:21PM"; the rest of the dashboard writes "8:21 PM". -#}
+{% macro clock(t) %}{{ (t or '') | regex_replace('(\\d)\\s*([AP]M)', '\\1 \\2') }}{% endmacro %}
 {% macro trains_card(entity, title) %}
 {% set a = states[entity].attributes if states[entity] is not none else {} %}
 {% set walk = a.get('walk_minutes') or 0 %}
@@ -36,9 +38,9 @@
     {% elif (t.delay or 0) > 0 %}{% set how = ('🔴 ' if t.delay >= 10 else '🟡 ') ~ t.delay ~ ' min late' %}
     {% else %}{% set how = '🟢 On time' %}{% endif %}
     {% set track = a.get('track') if loop.first and a.get('track') not in [none, '', 'TBD'] else none %}
-  **{{ when }}** · {{ t.depart }}{{ ' · Track ' ~ track if track else '' }} → arrives {{ t.arrive }} · {{ how }}
+  **{{ when }}** · {{ clock(t.depart) }}{{ ' · Track ' ~ track if track else '' }} → arrives {{ clock(t.arrive) }} · {{ how }}
     {% if t.change_train %}
-  <small>Change at {{ a.get('change_at') or 'Center City' }} to train {{ t.change_train }} ({{ t.change_depart }})</small>
+  <small>Change at {{ a.get('change_at') or 'Center City' }} to train {{ t.change_train }} ({{ clock(t.change_depart) }})</small>
     {% endif %}
 
   {% else %}
