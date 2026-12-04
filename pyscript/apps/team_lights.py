@@ -216,7 +216,13 @@ def pick_featured():
         return picked
     live = [t for t in TEAMS if _live(t)]
     if live:
-        return sorted(live, key=lambda t: (_season_rank(t), t["index"]))[0]
+        # A loop, not sorted(key=lambda ...): since pyscript 3.0, Python's own
+        # functions can't call a pyscript lambda.
+        best = live[0]
+        for team in live[1:]:
+            if (_season_rank(team), team["index"]) < (_season_rank(best), best["index"]):
+                best = team
+        return best
     return picked or TEAMS[0]
 
 
