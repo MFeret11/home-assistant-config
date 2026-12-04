@@ -7,11 +7,11 @@ entities:
     name: !include ../../private/partner_name.yaml
 default_zoom: 14
 theme_mode: auto
-# A fixed height, the same as the WeatherTunes card: in the day layout the map
+# A fixed height (rows 2), the same as the WeatherTunes card: in the day layout the map
 # takes that card's slot, so the page still fits one screen.
 grid_options:
   columns: full
-  rows: 3
+  rows: 2
 visibility:
   - condition: state
     entity: binary_sensor.partner_away
@@ -19,3 +19,11 @@ visibility:
   - condition: state
     entity: binary_sensor.me_away
     state: "off"
+# A wall display: no zoom, info or reset-focus buttons. The map draws with
+# MapLibre (Leaflet as a fallback); #buttons is the card's own reset button.
+card_mod:
+  style:
+    .: |
+      #buttons, #buttons ha-icon-button { display: none !important; }
+    ha-map $: |
+      .maplibregl-control-container, .leaflet-control-container, ha-icon-button { display: none !important; }

@@ -38,16 +38,22 @@
     'binary_sensor.brother_paper_jam': 'Printer paper jam',
     'binary_sensor.brother_door_open': 'Printer door open'
   } -%}
-  {%- for e, n in flags.items() if is_state(e, 'on') -%}
+  {%- set err = states('sensor.vaculina_error') -%}
+  {%- set water = states('sensor.vaculina_low_water_warning') -%}
+  {#- A vacuum error or water warning says what the problem is, so the
+      vague "reports a problem" chip is left out while one of them shows. -#}
+  {%- set vacuum_said_why = err not in ['no_error', 'unknown', 'unavailable']
+        or water not in ['no_warning', 'unknown', 'unavailable'] -%}
+  {%- for e, n in flags.items() if is_state(e, 'on')
+        and not (e == 'binary_sensor.vaculina_problem' and vacuum_said_why) -%}
     {%- set ns.l = ns.l + [{'emoji': '⚠️', 'icon': 'mdi:alert-circle-outline', 'text': n}] -%}
   {%- endfor -%}
-  {%- set err = states('sensor.vaculina_error') -%}
   {%- if err not in ['no_error', 'unknown', 'unavailable'] -%}
     {%- set ns.l = ns.l + [{'emoji': '⚠️', 'icon': 'mdi:robot-vacuum-alert', 'text': 'Vacuum error: ' ~ err | replace('_', ' ')}] -%}
   {%- endif -%}
-  {%- set water = states('sensor.vaculina_low_water_warning') -%}
   {%- if water not in ['no_warning', 'unknown', 'unavailable'] -%}
-    {%- set ns.l = ns.l + [{'emoji': '💧', 'icon': 'mdi:water-alert-outline', 'text': 'Vacuum: ' ~ water | replace('_', ' ')}] -%}
+    {%- set water_text = {'no_water_left': 'out of water'}.get(water, water | replace('_', ' ')) -%}
+    {%- set ns.l = ns.l + [{'emoji': '💧', 'icon': 'mdi:water-alert-outline', 'text': 'Vacuum: ' ~ water_text}] -%}
   {%- endif -%}
   {{- ns.l | to_json -}}
 {%- endmacro -%}

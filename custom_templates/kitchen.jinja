@@ -38,14 +38,15 @@
   {%- if wet -%}
     {%- set peak = wet | map(attribute='rain') | max -%}
     {%- set first, last = wet[0], wet[-1] -%}
-    <ha-icon icon="{{ 'mdi:umbrella' if peak >= 50 else 'mdi:weather-partly-rainy' }}"></ha-icon> {{ 'Rain likely' if peak >= 50 else 'Chance of rain' }} {{ first.t if first == last else first.t ~ '–' ~ last.t }} · up to {{ peak }}%
+    <ha-icon icon="{{ 'mdi:weather-pouring' if peak >= 50 else 'mdi:weather-partly-rainy' }}"></ha-icon> {{ 'Rain likely' if peak >= 50 else 'Chance of rain' }} {{ first.t if first == last else first.t ~ '–' ~ last.t }} · up to {{ peak }}%
   {%- endif -%}
 {%- endmacro -%}
 
 {#- Weather advice chips, shown under the clothing tip; empty when none applies.
     - Open the windows: it is 60-72°F out now, the dew point is under 60°F,
-      the rain chance stays under 20% for the next 3 hours, and it is between
-      7 AM and 8 PM. There is no air-quality data, so smoky days aren't caught.
+      the rain chance stays under 20% for the next 3 hours, no rain line is
+      showing (rain later today would mean closing them again), and it is
+      between 7 AM and 8 PM. There is no air-quality data, so smoky days aren't caught.
     - Windy: the forecast wind reaches 20 mph or more in the next 12 hours.
     The card styles .chip (see weather_today.yaml / weather_full.yaml). -#}
 {%- set WINDOW_TEMP_MIN = 60 -%}
@@ -61,6 +62,7 @@
   {%- if temp is number and dew is number
         and WINDOW_TEMP_MIN <= temp <= WINDOW_TEMP_MAX and dew < WINDOW_DEW_MAX
         and rain_soon < WINDOW_RAIN_MAX
+        and not (rain_line(hourly) | trim)
         and WINDOW_HOURS[0] <= now().hour < WINDOW_HOURS[1] -%}
 <span><ha-icon icon="mdi:window-open-variant"></ha-icon> Nice out: open the windows</span>
   {%- endif -%}
@@ -131,9 +133,10 @@
 {%- endif %}
 
 {%- set rain = rain_line(hourly) | trim %}
+{#- Regular weight, so the clock and the temperature stay the loudest things. -#}
 {%- if rain %}
 
-**{{ rain }}**
+{{ rain }}
 {%- endif %}
 
 {#- Now plus up to three upcoming key times: noon, heading home, evening

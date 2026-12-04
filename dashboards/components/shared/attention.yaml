@@ -19,6 +19,7 @@ card_mod:
       ha-card {
         background: none !important;
         box-shadow: none !important;
+        border: none !important;
         padding: 0 4px;
       }
       /* Tablet size; House Glass pages shrink it (scripts/build_house_theme.py). */
