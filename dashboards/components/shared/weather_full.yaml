@@ -25,6 +25,9 @@ card_mod:
          bigger than the text and pulled in with negative margins. */
       h1 { display: flex; align-items: center; justify-content: flex-start; gap: 4px; }
       h1 img { width: 84px; height: 84px; margin: -24px -8px -24px -16px; }
+      /* Fog draws its mist lines low in the box; give them room so they
+         don't run into the clothing line underneath. */
+      h1 img[src$="/fog.svg"] { margin-bottom: -6px; }
       h3 { font-size: 22px !important; margin: 0 0 8px 0 !important; opacity: 0.85; font-weight: 500; }
       /* Icons on the clothing and rain lines. */
       h3 ha-icon, p ha-icon { --mdc-icon-size: 24px; vertical-align: -3px; margin-right: 4px; opacity: 0.85; }

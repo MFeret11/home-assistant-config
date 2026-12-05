@@ -29,6 +29,9 @@ card_mod:
       }
       /* Meteocons have empty space around the drawing: drawn big, pulled in. */
       h1 img { flex: none; width: 92px; height: 92px; margin: -26px -8px -26px -18px; }
+      /* Fog draws its mist lines low in the box; give them room so they
+         don't run into the line underneath. */
+      h1 img[src$="/fog.svg"] { margin-bottom: -7px; }
       /* High / low. */
       h3 { font-size: 18px !important; font-weight: 400; color: var(--house-muted); margin: 0 0 10px 0 !important; }
       /* What to wear: the line to read from across the room. */

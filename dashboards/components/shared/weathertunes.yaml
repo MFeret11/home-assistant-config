@@ -3,10 +3,12 @@
 # copy of the page (each version has its own folder, since /local/ files are cached
 # by browsers for a month). The Pi renders the song there every morning (cron,
 # ~/WeatherTunes/tools/kitchen_render.py), so it plays at once. The folder is
-# gitignored because it holds the home forecast. Bump v= if a browser keeps
+# gitignored because it holds the home forecast. &nonumbers keeps the chart to the
+# shape of the day: its numbers come from Open-Meteo at 5 AM and would disagree with
+# the weather card's NWS numbers, which refresh every 30 minutes. Bump v= if a browser keeps
 # showing an old version (HA lets browsers cache /local/ files for a month).
 type: iframe
-url: /local/weathertunes/kitchen.html?kitchen&widget&units=us&v=4
+url: /local/weathertunes/kitchen.html?kitchen&widget&nonumbers&units=us&v=5
 allow: autoplay
 # Hidden while Spotify is playing or the train-home card is up: those take
 # this slot so the page never needs scrolling. In the morning layout today's
