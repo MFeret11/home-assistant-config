@@ -32,9 +32,10 @@ avr_volume_slider:
       style: |
         ha-card {
           margin: [[margin]] !important;
-          border-radius: 20px !important;
-          background: linear-gradient(135deg, rgba(33, 150, 243, 0.15), rgba(13, 71, 161, 0.08)) !important;
-          border: 1px solid rgba(66, 165, 245, 0.3) !important;
+          /* The House theme (themes/house.yaml) sets these; elsewhere, the blue glass. */
+          border-radius: var(--ha-card-border-radius, 20px) !important;
+          background: var(--house-surface, linear-gradient(135deg, rgba(33, 150, 243, 0.15), rgba(13, 71, 161, 0.08))) !important;
+          border: var(--house-card-border, 1px solid rgba(66, 165, 245, 0.3)) !important;
         }
 
 # Theater mode pill: four sit in one row (Movie, Sports, Games, Music).
@@ -42,6 +43,9 @@ avr_volume_slider:
 # on. Otherwise it asks first, so a stray tap from elsewhere can't start the theater.
 # HA confirmations can't depend on a state, so there are two copies of the pill and
 # only one shows at a time. Keep their conditions exact opposites.
+# Variables: primary, icon, action, mode, rgb (the mode's color as "r, g, b").
+# Idle modes stay bright in their own color; the running one fills, gets a
+# white ring and glows.
 theater_mode_button:
   card:
     type: vertical-stack
@@ -60,29 +64,39 @@ theater_mode_button:
           type: custom:mushroom-template-card
           primary: "[[primary]]"
           icon: "[[icon]]"
-          icon_color: "[[icon_color]]"
           layout: vertical
           tap_action:
             action: perform-action
             perform_action: "[[action]]"
             haptic: light
-          card_mod: &theater_mode_pill_style
+          card_mod: &mode_pill_style
             style: |
+              {% set active = is_state('sensor.theater_mode', '[[mode]]') and is_state('binary_sensor.theater_in_use', 'on') %}
               ha-card {
                 contain: content !important;
-                {% set active = is_state('sensor.theater_mode', '[[mode]]') and is_state('binary_sensor.theater_in_use', 'on') %}
-                background: {{ '[[bg_gradient]]' if active else 'rgba(255, 255, 255, 0.03)' }} !important;
-                border: {{ '2px solid rgba(255, 255, 255, 0.95) !important; box-shadow: 0 0 14px [[glow_color]], inset 0 1px 1px rgba(255, 255, 255, 0.6);' if active else '1px solid rgba(255, 255, 255, 0.08) !important;' }}
-                opacity: {{ '1.0' if active else '0.85' }};  {# not lower: with the theater off, all four would look disabled #}
-                border-radius: 16px;
-                padding: 6px 2px !important;
+                border: none !important;
+                border-radius: 16px !important;
+                padding: 12px 2px 10px !important;
                 margin: 0 !important;
-                transition: all 0.25s cubic-bezier(0.25, 1, 0.5, 1) !important;
+              {% if active %}
+                background: linear-gradient(145deg, rgba([[rgb]], 0.6), rgba([[rgb]], 0.22)) !important;
+                box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.9), 0 0 16px rgb([[rgb]]) !important;
+              {% else %}
+                background: color-mix(in srgb, rgb([[rgb]]) 10%, var(--house-raised)) !important;
+                box-shadow: none !important;
+              {% endif %}
+                transition: background 0.25s, box-shadow 0.25s, transform 0.15s !important;
               }
-              ha-card:active { transform: scale(0.94); opacity: 1.0; }
-              ha-card .primary { font-weight: 700 !important; font-size: 0.72rem !important; }
-              ha-card mushroom-shape-icon { --shape-size: 30px !important; --icon-size: 18px !important; }
-              ha-card mushroom-state-item { --spacing: 4px; }
+              ha-card:active { transform: scale(0.94); }
+              ha-card {
+                --tile-color: {{ '#fff' if active else 'rgb([[rgb]])' }} !important;
+                --tile-icon-opacity: 0;
+                --tile-icon-hover-opacity: 0;
+                --mdc-icon-size: 26px;
+                --ha-tile-info-primary-font-size: var(--house-t-caption);
+                --ha-tile-info-primary-font-weight: 600;
+              }
+              ha-card .content { gap: 6px; padding: 0 !important; }
       # Anything but "on" (off, unknown, unavailable) asks first.
       - type: conditional
         conditions:
@@ -96,7 +110,6 @@ theater_mode_button:
           type: custom:mushroom-template-card
           primary: "[[primary]]"
           icon: "[[icon]]"
-          icon_color: "[[icon_color]]"
           layout: vertical
           tap_action:
             action: perform-action
@@ -104,7 +117,7 @@ theater_mode_button:
             haptic: light
             confirmation:
               text: No motion in the theater. Start it in [[primary]] mode?
-          card_mod: *theater_mode_pill_style
+          card_mod: *mode_pill_style
 
 # Clean Remote App Launch Dock Button
 remote_app_button:

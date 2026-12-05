@@ -1,0 +1,36 @@
+# Morning clock for the kitchen tablet (morning_left.yaml): the time is the
+# biggest thing on the screen, in the display face; AM/PM and the date are
+# smaller and muted. The day layout uses the smaller clock.yaml.
+type: markdown
+content: >-
+  <h1>{{ now().strftime('%-I:%M') }}<small>{{ now().strftime('%p') }}</small></h1>
+  <p>{{ now().strftime('%A, %B %-d') }}</p>
+grid_options:
+  columns: full
+  rows: auto
+card_mod:
+  style:
+    .: |
+      ha-card {
+        background: none !important;
+        padding: 0 4px 4px !important;
+      }
+      ha-markdown { padding: 0 !important; }
+    ha-markdown $: |
+      h1 {
+        font-family: var(--house-font-display);
+        font-size: 120px;
+        font-weight: 500;
+        line-height: 0.9;
+        letter-spacing: -0.03em;
+        font-variant-numeric: tabular-nums;
+        margin: 0 !important;
+      }
+      h1 small {
+        font-size: 32px;
+        font-weight: 500;
+        letter-spacing: 0;
+        color: var(--house-muted);
+        margin-left: 10px;
+      }
+      p { font-size: 22px; color: var(--house-muted); margin: -4px 0 0 4px !important; }

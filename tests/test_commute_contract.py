@@ -15,6 +15,7 @@ import os
 import re
 
 import jinja2
+from datetime import datetime, timezone
 import yaml
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -167,6 +168,18 @@ class _States:
         return _Domain(self._entities, domain)
 
 
+# 12 minutes before the base scenario's leave_by_time (5:00PM).
+RENDER_NOW = datetime(2026, 1, 6, 16, 48, tzinfo=timezone.utc)
+
+
+def _strptime(value, fmt, default=None):
+    """HA's strptime(): the parsed datetime, or default when it doesn't parse."""
+    try:
+        return datetime.strptime(value, fmt)
+    except (ValueError, TypeError):
+        return default
+
+
 def _render(template: str, commute_state: str, commute: dict, weather: dict | None = None) -> str:
     entities = {
         "sensor.septa_commute": _Entity(commute_state, commute),
@@ -176,6 +189,10 @@ def _render(template: str, commute_state: str, commute: dict, weather: dict | No
         }),
     }
     env = jinja2.Environment(undefined=jinja2.StrictUndefined)
+    # HA's now() and strptime(), with the clock fixed at RENDER_NOW so the
+    # AM card's "Leave in N min" countdown is the same on every run.
+    env.globals["now"] = lambda: RENDER_NOW
+    env.globals["strptime"] = _strptime
     for window, severity in _severity_templates().items():
         level = env.from_string(severity).render(states=_States(entities)).strip()
         entities[f"sensor.commute_{window}_severity"] = _Entity(level, {})
@@ -211,7 +228,7 @@ BASE = {
 
 # (name, sensor state, attribute overrides, text expected on AM card, on PM card)
 SCENARIOS = [
-    ("On time", "ok", {}, "Leave by", "On time"),
+    ("On time", "ok", {}, "Leave in 12 min", "On time"),
     ("Service down", "unavailable", None, "Train times unavailable", "Train times unavailable"),
     ("SEPTA error", "error", {"error": "SEPTA trip data unavailable"},
      "Train times unavailable", "Train times unavailable"),
@@ -320,16 +337,17 @@ def test_commute_card_rendering_matrix():
     assert 'mdi:home"></ha-icon> Home' in home and "Train " not in home, home
     print("    ✓ Rider location")
 
-    red = "rgba(244, 67, 54, 0.4)"
+    # The AM card uses the House theme's red; the PM card its own.
+    reds = {"am": "var(--house-alert) 24%", "pm": "rgba(244, 67, 54, 0.4)"}
     alert = {**BASE, "service_alerts": ["Line A: Suspended"]}
-    for window in ("am", "pm"):
+    for window, red in reds.items():
         style = cards[window]["card_mod"]["style"]["."]
         assert red in _render(style, "alert", alert), f"{window} card not red for a line alert"
         assert red not in _render(style, "ok", BASE), f"{window} card red with nothing wrong"
     print("    ✓ Card turns red for a line alert")
 
     # The status heading comes first and the alert text sits under it.
-    for window, heading in (("am", "Leave by"), ("pm", "Service alert")):
+    for window, heading in (("am", "Leave in"), ("pm", "Service alert")):
         text = _render(cards[window]["content"], "alert", alert)
         assert text.index(heading) < text.index("Line A: Suspended"), text
     print("    ✓ Alerts sit under the heading")

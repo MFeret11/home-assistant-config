@@ -3,31 +3,27 @@ views:
   - title: Home
     path: home
     icon: mdi:home
-    # Built by scripts/build_house_theme.py (Frosted Glass Dark Lite + the
-    # glass-tile styles these cards use).
-    theme: House Glass
+    # The house look (themes/house.yaml).
+    theme: House
     type: sections
     max_columns: 4
     sections:
       - type: grid
         cards:
-          # Just the date: the phone already shows the time, and the forecast
-          # card below shows the temperature and what to wear.
-          - type: custom:mushroom-title-card
-            title: "{{ now().strftime('%A, %B %-d') }}"
-            alignment: center
-            card_mod:
-              style: |
-                .title {
-                  font-size: 1.25rem !important;
-                  font-weight: 600 !important;
-                  opacity: 0.85;
-                }
+          # The date, the weather right now and what to wear.
+          - !include components/home/hero.yaml
           # Weather Service watch/warning banner, shared with the kitchen tablet;
           # hidden when there's none.
           - !include components/shared/weather_alert.yaml
           # Things that need doing (maintenance, offline cameras, stair door left
           # open): the kitchen tablet's attention row. Hidden when there's none.
+          - type: heading
+            heading: Needs you
+            heading_style: subtitle
+            visibility:
+              - condition: numeric_state
+                entity: sensor.house_attention
+                above: 0
           - !include components/shared/attention.yaml
 
           # --- QUICK ACTION COMMAND BAR ---
@@ -104,7 +100,7 @@ views:
       - type: grid
         cards:
           - type: heading
-            heading: Live Activity
+            heading: Live activity
             icon: mdi:radar
             # "All quiet" beside the heading while nothing is running and
             # nothing needs doing (binary_sensor.house_quiet,
@@ -112,7 +108,7 @@ views:
             badges:
               - type: entity
                 entity: binary_sensor.house_quiet
-                name: All quiet
+                name: Nothing running
                 state_content: name
                 icon: mdi:shield-check
                 color: green
@@ -601,4 +597,5 @@ views:
                   overflow: hidden;
                 }
           # Same NWS card as the kitchen tablet (custom_templates/kitchen.jinja).
-          - !include components/shared/weather_full.yaml
+          # The next five days; today's weather is in the hero at the top.
+          - !include components/home/forecast_days.yaml

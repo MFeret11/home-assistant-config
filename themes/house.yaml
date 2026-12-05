@@ -1,0 +1,179 @@
+# The house look (2026-12 redesign). Dark only. Two variants share everything:
+#   House Kitchen  the kitchen tablet: shared cards at full size. Written out
+#                  in full below; it's the base.
+#   House          phones and laptops (Home, Basement, Bedroom, ...): the same,
+#                  but the shared kitchen cards come out at three quarters size.
+# (House only adds a key: HA warns about keys a variant overrides.)
+#
+# The system, in short:
+#   - Colors: ink page, one surface for cards, one raised tone for rows and
+#     pills; teal is the only accent; green / amber / red only ever mean
+#     good / needs you / problem.
+#   - Type: Inter for text, Bricolage Grotesque for big numbers and page
+#     names. Both are stored in www/house/fonts/ and loaded by the
+#     dashboard resource /local/house/fonts/fonts.css.
+#   - Cards: flat surface, 18px corners, no border, no shadow.
+#   - Background: tinted by the sky outside (sun.sun), see card-mod-view.
+#
+# Cards opt into the shared classes below with `card_mod: {class: ...}`.
+
+House Kitchen: &house
+  # --- palette -------------------------------------------------------------
+  house-ink: "#10141b"
+  house-surface: "#181e27"
+  house-raised: "#212935"
+  house-line: "#2b3441"
+  house-text: "#e8ecf1"
+  house-muted: "#98a3b3"
+  house-accent: "#5cc8b2"
+  house-good: "#8fcf8a"
+  house-warn: "#f0b55a"
+  house-alert: "#ef7d6b"
+  house-rain: "#8fc3f0"
+
+  # --- Home Assistant's own variables, from the palette -----------------------
+  primary-background-color: "var(--house-ink)"
+  secondary-background-color: "var(--house-surface)"
+  card-background-color: "var(--house-surface)"
+  ha-card-background: "var(--house-surface)"
+  primary-text-color: "var(--house-text)"
+  secondary-text-color: "var(--house-muted)"
+  disabled-text-color: "#5f6a7a"
+  divider-color: "var(--house-line)"
+  primary-color: "var(--house-accent)"
+  accent-color: "var(--house-accent)"
+  success-color: "var(--house-good)"
+  warning-color: "var(--house-warn)"
+  error-color: "var(--house-alert)"
+  info-color: "var(--house-rain)"
+  # The page itself: plain ink. Without these, a profile theme's wallpaper
+  # (House Glass's frosted photo) shows through; the sky band is card-mod-view.
+  lovelace-background: "var(--house-ink)"
+  background-image: "none"
+  app-header-background-color: "var(--house-ink)"
+  app-header-text-color: "var(--house-text)"
+  sidebar-background-color: "var(--house-ink)"
+  sidebar-text-color: "var(--house-muted)"
+  sidebar-selected-text-color: "var(--house-text)"
+  sidebar-selected-icon-color: "var(--house-accent)"
+  state-icon-color: "var(--house-muted)"
+  # Same as primary, so a light, switch or fan that's on reads as on.
+  state-active-color: "var(--house-warn)"
+  input-fill-color: "var(--house-raised)"
+  mdc-text-field-fill-color: "var(--house-raised)"
+  mdc-text-field-disabled-fill-color: "var(--house-surface)"
+  input-ink-color: "var(--house-text)"
+  code-editor-background-color: "var(--house-surface)"
+
+  # --- cards ---------------------------------------------------------------
+  ha-card-border-radius: "18px"
+  ha-card-border-width: "0px"
+  ha-card-box-shadow: "none"
+  # For cards that draw their own border: none in this theme.
+  house-card-border: "none"
+  house-card-outline: "none"
+  house-card-shadow: "none"
+  house-card-radius: "18px"
+  ha-dialog-border-radius: "22px"
+  mdc-theme-surface: "var(--house-surface)"
+  ha-dialog-surface-background: "var(--house-surface)"
+
+  # --- type ----------------------------------------------------------------
+  house-font-text: "Inter, Roboto, system-ui, sans-serif"
+  house-font-display: "'Bricolage Grotesque', Inter, Roboto, system-ui, sans-serif"
+  ha-font-family-body: "var(--house-font-text)"
+  ha-font-family-heading: "var(--house-font-text)"
+  primary-font-family: "var(--house-font-text)"
+  paper-font-common-base_-_font-family: "var(--house-font-text)"
+  paper-font-body1_-_font-family: "var(--house-font-text)"
+  mdc-typography-font-family: "var(--house-font-text)"
+  # The scale: 13 caption, 15 body, 18 title, 28 headline, 56 display.
+  house-t-caption: "13px"
+  house-t-body: "15px"
+  house-t-title: "18px"
+  house-t-headline: "28px"
+  house-t-display: "56px"
+  # Card titles (HA's default is 24px).
+  ha-card-header-font-size: "var(--house-t-title)"
+
+  # Mushroom cards (basement, home tiles).
+  mush-card-primary-font-weight: "600"
+  mush-card-secondary-font-weight: "400"
+  mush-card-primary-font-size: "15px"
+  mush-card-secondary-font-size: "13px"
+  mush-chip-background: "var(--house-raised)"
+  mush-chip-border-radius: "999px"
+  mush-chip-box-shadow: "none"
+  mush-chip-border-width: "0px"
+  mush-rgb-amber: "240, 181, 90"
+  mush-rgb-red: "239, 125, 107"
+  mush-rgb-green: "143, 207, 138"
+  mush-rgb-teal: "92, 200, 178"
+
+  # --- card-mod --------------------------------------------------------------
+  # Both variants read the card-mod styles below from this theme.
+  card-mod-theme: House Kitchen
+
+  # The background follows the sky: a band of color at the top of the view
+  # that fades into the ink. Night below -6° (civil twilight), dawn or dusk
+  # between -6° and 6°, day above. Updates as sun.sun does.
+  # card-mod-view, not card-mod-root: these themes are set per view, and
+  # card-mod only applies a root style for the dashboard-wide (profile) theme.
+  card-mod-view: |
+    {% set e = state_attr('sun.sun', 'elevation') | float(0) %}
+    {% set rising = state_attr('sun.sun', 'rising') %}
+    {% set sky = '#1c2442' if e < -6 else ('#1d3347' if e > 6 else ('#3d3446' if rising else '#46293a')) %}
+    :host {
+      display: block;
+      min-height: 100%;
+      background: linear-gradient(180deg, {{ sky }} 0, transparent 420px) no-repeat;
+    }
+
+  card-mod-card: |
+    /* ---- shared classes (themes/house.yaml) ---- */
+
+    /* Tappable tile. Plain surface at rest; a card colors itself by setting,
+       in its own card_mod style:
+         --tile-rgb: the color as "r, g, b"
+         --tile-on:  0 = plain, 1 = full color and glow (in between: a tint).
+       glass-tile is the old name from House Glass; both work. */
+    ha-card.tile, ha-card.glass-tile {
+      --_on: var(--tile-on, 0);
+      --_rgb: var(--tile-rgb, 255, 255, 255);
+      background:
+        linear-gradient(145deg,
+          rgba(var(--_rgb), calc(0.55 * var(--_on))),
+          rgba(var(--_rgb), calc(0.20 * var(--_on)))),
+        var(--house-surface) !important;
+      border: none !important;
+      border-radius: 18px !important;
+      box-shadow: 0 0 calc(16px * var(--_on)) rgba(var(--_rgb), calc(0.8 * var(--_on))) !important;
+      transition: background 0.2s, box-shadow 0.2s, transform 0.15s !important;
+    }
+    ha-card.tile:active, ha-card.glass-tile:active { transform: scale(0.96); }
+    ha-card.glass-tile.tall, ha-card.tile.tall { padding: 10px 4px !important; }
+    ha-card.glass-tile.row, ha-card.tile.row { padding: 6px 8px !important; }
+
+    /* Navigation chip: a raised pill, its icon in its own color. */
+    ha-card.chip, ha-card.glass-chip {
+      background: var(--house-raised) !important;
+      border: none !important;
+      border-radius: 999px !important;
+    }
+    ha-card.chip:active, ha-card.glass-chip:active { transform: scale(0.96); }
+
+    /* Section headings (heading cards): sentence case, muted, no shouting. */
+    :host(hui-heading-card) .content {
+      font-size: var(--house-t-body);
+      font-weight: 600;
+      color: var(--house-muted);
+      letter-spacing: 0;
+      text-transform: none;
+      --mdc-icon-size: 18px;
+    }
+
+House:
+  <<: *house
+  # The shared cards in dashboards/components/shared/ are sized for the kitchen
+  # tablet and scale their contents by this (default 1); on phones, 3/4 size.
+  shared-card-scale: "0.75"

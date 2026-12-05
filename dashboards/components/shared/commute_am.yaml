@@ -1,3 +1,9 @@
+# Morning train card (kitchen tablet and Home). The normal case reads
+# "Leave in N min" in big type, with the leave-by time and train under it;
+# problems (no data, cancelled, stalled) get a smaller heading.
+# Minutes count down from leave_by_time with the clock, so they stay right
+# between sensor updates. The service switches to the next train once
+# leave-by is more than 2 minutes past (Good_Morning_Dashboard commute.py).
 type: markdown
 content: >-
   {% set c = states.sensor.septa_commute.attributes if
@@ -18,43 +24,53 @@ content: >-
 
   {% set backup = c.get('backup_train_departure') %}
 
+  {% set lb = c.get('leave_by_time') %}
+
+  {% set lb_at = strptime(now().strftime('%Y-%m-%d ') ~ lb, '%Y-%m-%d %I:%M%p', none) if lb else none %}
+
+  {% set mins = ((lb_at - now().replace(tzinfo=none, second=0, microsecond=0)).total_seconds() / 60) | round(0) | int if lb_at else c.get('minutes_until_leave_by') %}
+
 
   {% if no_data %}
-    # <ha-icon icon="mdi:alert"></ha-icon> Train times unavailable
+    ## <ha-icon icon="mdi:alert"></ha-icon> Train times unavailable
 
     ### Check SEPTA before heading out
   {% elif c.get('is_cancelled', false) %}
-    # <ha-icon icon="mdi:close-circle"></ha-icon> Train cancelled
+    ## <ha-icon icon="mdi:close-circle"></ha-icon> Train cancelled
 
     ### Train {{ c.get('origin_train') }} is cancelled · next train **{{ backup or 'check SEPTA' }}**
   {% elif c.get('connection_cancelled', false) %}
-    # <ha-icon icon="mdi:close-circle"></ha-icon> Connection cancelled
+    ## <ha-icon icon="mdi:close-circle"></ha-icon> Connection cancelled
 
     ### Train {{ c.get('connection_train') }} at {{ c.get('connection_station') }} is cancelled · next train **{{ backup or 'check SEPTA' }}**
   {% elif c.get('is_stalled', false) %}
-    # <ha-icon icon="mdi:alert"></ha-icon> Train stalled
+    ## <ha-icon icon="mdi:alert"></ha-icon> Train stalled
 
     ### Train {{ c.get('origin_train') }} stopped at {{ c.get('origin_current_stop') or 'its last stop' }} (~{{ c.get('stall_minutes', 0) }}m)
   {% elif c.get('connection_is_stalled', false) %}
-    # <ha-icon icon="mdi:alert"></ha-icon> Connection stalled
+    ## <ha-icon icon="mdi:alert"></ha-icon> Connection stalled
 
     ### Train {{ c.get('connection_train') }} stopped at {{ c.get('connection_current_stop') or 'its last stop' }} (~{{ c.get('connection_stall_minutes', 0) }}m)
   {% elif c.get('rider_on_train') and c.get('rider_on_train') == c.get('origin_train') %}
-    # <ha-icon icon="mdi:train"></ha-icon> On train {{ c.get('origin_train') }}
+    ## <ha-icon icon="mdi:train"></ha-icon> On train {{ c.get('origin_train') }}
 
     ### Arrives **{{ c.get('actual_arrival_time', '—') }}**
   {% elif c.get('already_departed', false) %}
-    # <ha-icon icon="mdi:train"></ha-icon> Train {{ c.get('origin_train') }} has left
+    ## <ha-icon icon="mdi:train"></ha-icon> Train {{ c.get('origin_train') }} has left
 
     ### Departed **{{ c.get('origin_actual_departure_time', '—') }}**
-  {% elif c.get('leave_now', false) %}
-    # <ha-icon icon="mdi:alert-octagon"></ha-icon> Leave now
+  {% elif c.get('leave_now', false) or (mins is number and mins <= 0) %}
+    # Leave now
 
     ### Train {{ c.get('origin_train') }}{{ track }} departs at **{{ c.get('origin_actual_departure_time', '—') }}**
-  {% else %}
-    # <ha-icon icon="mdi:clock-outline"></ha-icon> Leave by **{{ c.get('leave_by_time', '—') }}**
+  {% elif mins is number and mins <= 60 %}
+    # Leave in {{ mins }} min
 
-    ### Train {{ c.get('origin_train') }}{{ track }} · Departs **{{ c.get('origin_actual_departure_time', '—') }}**
+    ### By **{{ lb }}** · train {{ c.get('origin_train') }} departs {{ c.get('origin_actual_departure_time', '—') }}{{ track }}
+  {% else %}
+    # Leave by {{ lb or '—' }}
+
+    ### Train {{ c.get('origin_train') }}{{ track }} departs {{ c.get('origin_actual_departure_time', '—') }}
   {% endif %}
 
   {% for a in (c.get('service_alerts') or [])[:2] %}
@@ -103,33 +119,47 @@ card_mod:
   style:
     .: >
       ha-card {
-        font-size: 22px;
+        font-size: 20px;
         line-height: 1.35;
         text-align: left;
-        padding: 18px 14px;
+        padding: 18px 20px !important;
         {% set level = states('sensor.commute_am_severity') %}
-        {% set is_alert = level == 'alert' %}
-        {% set is_warn = level == 'warn' %}
-        background: {{ 'linear-gradient(135deg, rgba(244, 67, 54, 0.4), rgba(183, 28, 28, 0.2))' if is_alert else ('linear-gradient(135deg, rgba(255, 179, 0, 0.35), rgba(255, 111, 0, 0.18))' if is_warn else 'rgba(255, 255, 255, 0.04)') }} !important;
-        border: {{ '2px solid rgba(244, 67, 54, 0.8)' if is_alert else ('1.5px solid rgba(255, 179, 0, 0.7)' if is_warn else '1px solid rgba(255, 255, 255, 0.1)') }} !important;
-        box-shadow: {{ '0 6px 24px rgba(244, 67, 54, 0.35)' if is_alert else '0 6px 20px rgba(0, 0, 0, 0.2)' }};
+        background: {{ 'color-mix(in srgb, var(--house-alert) 24%, var(--house-surface))' if level == 'alert' else ('color-mix(in srgb, var(--house-warn) 20%, var(--house-surface))' if level == 'warn' else 'var(--house-surface)') }} !important;
+        border: none !important;
+        box-shadow: none !important;
         color: var(--primary-text-color);
       }
-      /* Tablet size; House Glass pages shrink it (scripts/build_house_theme.py). */
-      ha-markdown { zoom: var(--shared-card-scale, 1); }
-    # Headings sit inside ha-markdown's shadow root.
+      ha-markdown { zoom: var(--shared-card-scale, 1); padding: 0 !important; }
+    # Headings sit inside ha-markdown's shadow root. h1 is the one thing to
+    # read from across the room: when to leave.
     ha-markdown $: |
       :host { text-align: left; }
-      h1 { font-size: 34px !important; margin: 0 0 6px 0 !important; font-weight: 700; }
-      h3 { font-size: 22px !important; margin: 0 0 8px 0 !important; opacity: 0.9; }
-      /* Status icons (the cards use mdi icons, not emoji); the red/amber/green
-         ones are picked by icon name, since markdown drops class and style. */
-      ha-icon { --mdc-icon-size: 24px; vertical-align: -3px; margin-right: 4px; }
-      h1 ha-icon { --mdc-icon-size: 34px; vertical-align: -2px; margin-right: 6px; }
-      ha-icon[icon="mdi:check-circle"] { color: #4caf50; }
-      ha-icon[icon="mdi:clock-alert-outline"], ha-icon[icon="mdi:alert"] { color: #ffb300; }
-      ha-icon[icon="mdi:clock-alert"], ha-icon[icon="mdi:close-circle"], ha-icon[icon="mdi:alert-octagon"], ha-icon[icon="mdi:alert-circle-outline"] { color: #ff6e60; }
-      hr { border: none; border-top: 1px solid rgba(255, 255, 255, 0.12); margin: 10px 0; }
+      h1 {
+        font-family: var(--house-font-display);
+        font-size: 56px !important;
+        font-weight: 600;
+        line-height: 1.05;
+        letter-spacing: -0.02em;
+        font-variant-numeric: tabular-nums;
+        margin: 0 0 6px 0 !important;
+      }
+      /* Problems (no data, cancelled, stalled, on the train): a smaller heading. */
+      h2 {
+        font-family: var(--house-font-display);
+        font-size: 34px !important; font-weight: 600; line-height: 1.1;
+        margin: 0 0 6px 0 !important;
+      }
+      h2 ha-icon { --mdc-icon-size: 32px; vertical-align: -4px; margin-right: 8px; }
+      h3 { font-size: 20px !important; font-weight: 400; color: var(--house-muted); margin: 0 0 10px 0 !important; }
+      h3 b, h3 strong { color: var(--house-text); font-weight: 600; }
+      p { margin: 4px 0 !important; color: var(--house-text); }
+      /* Status icons, picked by icon name (markdown drops class and style). */
+      ha-icon { --mdc-icon-size: 22px; vertical-align: -3px; margin-right: 6px; }
+      h1 ha-icon { --mdc-icon-size: 44px; vertical-align: -4px; margin-right: 8px; }
+      ha-icon[icon="mdi:check-circle"] { color: var(--house-good); }
+      ha-icon[icon="mdi:clock-alert-outline"], ha-icon[icon="mdi:alert"] { color: var(--house-warn); }
+      ha-icon[icon="mdi:clock-alert"], ha-icon[icon="mdi:close-circle"], ha-icon[icon="mdi:alert-octagon"], ha-icon[icon="mdi:alert-circle-outline"] { color: var(--house-alert); }
+      hr { border: none; border-top: 1px solid var(--house-line); margin: 10px 0; }
 visibility:
   - condition: state
     entity: binary_sensor.septa_am_window

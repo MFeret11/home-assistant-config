@@ -1,4 +1,6 @@
-# Weather card (morning: now, rain and the day ahead). Markup: custom_templates/kitchen.jinja weather_panel().
+# Morning weather for the kitchen tablet (kitchen.jinja weather_panel()).
+# The order of loudness is: what to wear, rain (a tinted
+# banner when it's coming), then the temperature and the day's hours.
 type: markdown
 content: >-
   {% from 'kitchen.jinja' import weather_panel %}{{ weather_panel(false) }}
@@ -9,29 +11,50 @@ card_mod:
   style:
     .: |
       ha-card {
-        padding: 16px 18px;
+        padding: 18px 20px !important;
         text-align: left;
-        font-size: 22px;
+        font-size: 20px;
         color: var(--primary-text-color);
       }
-    # Headings and tables sit inside ha-markdown's shadow root.
+      ha-markdown { padding: 0 !important; }
     ha-markdown $: |
       :host { text-align: left; }
-      h1 { font-size: 36px !important; line-height: 1.1 !important; margin: 0 0 4px 0 !important; font-weight: 700; }
-      /* Meteocons have empty space around the drawing, so they are drawn
-         bigger than the text and pulled in with negative margins. */
-      h1 { display: flex; align-items: center; justify-content: flex-start; gap: 6px; }
-      h1 img { flex: none; width: 84px; height: 84px; margin: -24px -8px -24px -16px; }
-      h3 { font-size: 22px !important; margin: 0 0 8px 0 !important; opacity: 0.85; font-weight: 500; }
-      /* Icons on the clothing and rain lines. */
-      h3 ha-icon, p ha-icon { --mdc-icon-size: 24px; vertical-align: -3px; margin-right: 4px; opacity: 0.85; }
+      /* Now: icon, temperature, condition. */
+      h1 {
+        display: flex; align-items: center; gap: 6px;
+        font-family: var(--house-font-display);
+        font-size: 44px !important; font-weight: 500; line-height: 1.05 !important;
+        letter-spacing: -0.01em;
+        margin: 0 0 2px 0 !important;
+      }
+      /* Meteocons have empty space around the drawing: drawn big, pulled in. */
+      h1 img { flex: none; width: 92px; height: 92px; margin: -26px -8px -26px -18px; }
+      /* High / low. */
+      h3 { font-size: 18px !important; font-weight: 400; color: var(--house-muted); margin: 0 0 10px 0 !important; }
+      /* What to wear: the line to read from across the room. */
+      h3:has(ha-icon) {
+        font-size: 30px !important; font-weight: 600; color: var(--house-text);
+        line-height: 1.15; margin: 4px 0 10px 0 !important;
+      }
+      h3 ha-icon { --mdc-icon-size: 32px; vertical-align: -5px; margin-right: 8px; color: var(--house-accent); }
       p { margin: 6px 0 !important; }
-      table { width: 100%; table-layout: fixed; border-collapse: collapse; margin: 10px 0 2px 0; }
-      td { text-align: center; border: none !important; padding: 2px 0 !important; font-size: 20px; }
-      tr:first-child td { font-size: 16px; opacity: 0.7; }
-      td img { display: block; width: 80px; height: 80px; margin: -12px auto -14px; }
-      tr:last-child td { font-size: 24px; }
-      /* Weather advice chips: the only spans here (kitchen.jinja weather_advice()). */
-      span { display: inline-flex; align-items: center; gap: 8px; margin: 2px 4px; padding: 6px 14px; border-radius: 999px; background: rgba(120, 190, 255, 0.14); color: #a9d4ff; font-size: 19px; font-weight: 500; }
-      span ha-icon { --mdc-icon-size: 20px; }
-      hr { border: none; border-top: 1px solid rgba(255, 255, 255, 0.12); margin: 12px 0 4px 0; }
+      /* Rain on the way: a tinted banner. */
+      p:has(> ha-icon[icon="mdi:weather-pouring"]), p:has(> ha-icon[icon="mdi:weather-partly-rainy"]) {
+        background: color-mix(in srgb, var(--house-rain) 16%, transparent);
+        color: var(--house-rain);
+        font-weight: 500;
+        border-radius: 14px;
+        padding: 10px 14px;
+      }
+      p ha-icon { --mdc-icon-size: 24px; vertical-align: -4px; margin-right: 6px; }
+      /* The day's hours: label, icon, temperature, rain chance. */
+      table { width: 100%; table-layout: fixed; border-collapse: collapse; margin: 12px 0 0 0; }
+      td { text-align: center; border: none !important; padding: 2px 0 !important; font-size: 18px; }
+      tr:first-child td { font-size: 16px; color: var(--house-muted); }
+      td img { display: block; width: 72px; height: 72px; margin: -10px auto -12px; }
+      td b { font-size: 24px; font-weight: 600; }
+      td small { font-size: 15px; color: var(--house-rain); font-weight: 500; }
+      /* Advice chips (kitchen.jinja weather_advice()). */
+      span { display: inline-flex; align-items: center; gap: 8px; margin: 2px 4px 2px 0; padding: 6px 14px; border-radius: 999px; background: var(--house-raised); color: var(--house-text); font-size: 17px; font-weight: 500; }
+      span ha-icon { --mdc-icon-size: 20px; color: var(--house-accent); }
+      hr { border: none; border-top: 1px solid var(--house-line); margin: 12px 0 4px 0; }

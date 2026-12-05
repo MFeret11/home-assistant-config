@@ -7,7 +7,7 @@ views:
   - title: Energy
     path: energy
     icon: mdi:lightning-bolt
-    theme: House Glass  # see scripts/build_house_theme.py
+    theme: House  # themes/house.yaml
     type: sections
     max_columns: 2
     sections:

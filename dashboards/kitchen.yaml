@@ -10,6 +10,8 @@ views:
   # today's events; "day" shows the rest. Cards are in components/shared/.
   - title: Kitchen Kiosk
     path: kitchen-kiosk
+    # The house look at full size (themes/house.yaml).
+    theme: House Kitchen
     type: sections
     max_columns: 2
     sections:
@@ -59,6 +61,7 @@ views:
   # ---------------------------------------------------------------------------
   - title: Preview Morning
     path: preview-morning
+    theme: House Kitchen
     type: sections
     max_columns: 2
     sections:
@@ -78,6 +81,7 @@ views:
 
   - title: Preview Day
     path: preview-day
+    theme: House Kitchen
     type: sections
     max_columns: 2
     sections:
@@ -94,3 +98,4 @@ views:
         cards: !include components/shared/day_left.yaml
       - type: grid
         cards: !include components/shared/day_right.yaml
+

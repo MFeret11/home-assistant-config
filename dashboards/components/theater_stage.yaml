@@ -1,18 +1,18 @@
+# Basement theater section: one flat card, the mode strip (template
+# theater_mode_button), then the receiver, curtain call and the game or
+# music extras while the theater is in use.
 type: vertical-stack
 card_mod:
   style: |
     #root > * { margin-bottom: 8px !important; }
+    #root > :last-child { margin-bottom: 0 !important; }
     #root {
-      background: rgba(33, 150, 243, 0.08) !important;
-      border: 1px solid rgba(33, 150, 243, 0.3) !important;
-      border-radius: 24px !important;
-      backdrop-filter: blur(16px);
-      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
+      background: var(--house-surface) !important;
+      border-radius: 18px !important;
       padding: 12px !important;
-      transition: all 0.3s cubic-bezier(0.25, 1, 0.5, 1) !important;
     }
 cards:
-  # Theater Conduction Section Header
+  # Heading: "Theater" and the running mode
   - type: custom:mushroom-template-card
     primary: Theater
     secondary: >-
@@ -27,20 +27,12 @@ cards:
           border: none !important;
           box-shadow: none !important;
           padding: 0 4px !important;
-          margin: 0 0 2px 0 !important;
-        }
-        ha-card .primary {
-          font-size: 0.78rem !important;
-          font-weight: 700 !important;
-          letter-spacing: 1.2px !important;
-          text-transform: uppercase !important;
-          opacity: 0.85 !important;
-        }
-        ha-card .secondary { font-size: 0.7rem !important; opacity: 0.6 !important; }
-        ha-card mushroom-shape-icon {
-          --shape-size: 24px !important;
-          --icon-size: 16px !important;
-          --shape-color: transparent !important;
+          --tile-icon-opacity: 0;
+          --ha-tile-info-primary-font-size: var(--house-t-title);
+          --ha-tile-info-primary-font-weight: 600;
+          --ha-tile-info-primary-line-height: 24px;
+          --ha-tile-info-secondary-font-size: var(--house-t-caption);
+          --ha-tile-info-secondary-color: var(--house-muted);
         }
 
   # --- ROW 1: MODE STRIP ---
@@ -57,41 +49,33 @@ cards:
         variables:
           - primary: Movie
           - icon: mdi:movie-open
-          - icon_color: blue
           - action: pyscript.play_movie
           - mode: movie
-          - bg_gradient: "linear-gradient(145deg, rgba(33, 150, 243, 0.55), rgba(13, 71, 161, 0.25))"
-          - glow_color: "rgba(33, 150, 243, 0.8)"
+          - rgb: "74, 155, 232"
       - type: custom:decluttering-card
         template: theater_mode_button
         variables:
           - primary: Sports
           - icon: mdi:football
-          - icon_color: teal
           - action: pyscript.play_sports
           - mode: sports
-          - bg_gradient: "linear-gradient(145deg, rgba(0, 150, 136, 0.55), rgba(0, 77, 64, 0.25))"
-          - glow_color: "rgba(0, 150, 136, 0.8)"
+          - rgb: "60, 184, 166"
       - type: custom:decluttering-card
         template: theater_mode_button
         variables:
           - primary: Games
           - icon: mdi:gamepad-variant
-          - icon_color: green
           - action: pyscript.play_game
           - mode: game
-          - bg_gradient: "linear-gradient(145deg, rgba(76, 175, 80, 0.55), rgba(27, 94, 32, 0.25))"
-          - glow_color: "rgba(76, 175, 80, 0.8)"
+          - rgb: "108, 192, 112"
       - type: custom:decluttering-card
         template: theater_mode_button
         variables:
           - primary: Music
           - icon: mdi:music-note-eighth
-          - icon_color: purple
           - action: pyscript.play_music
           - mode: music
-          - bg_gradient: "linear-gradient(145deg, rgba(156, 39, 176, 0.55), rgba(74, 20, 140, 0.25))"
-          - glow_color: "rgba(156, 39, 176, 0.8)"
+          - rgb: "181, 122, 214"
 
   # --- ROW 2: YAMAHA AVR HARDWARE MIXER (MINI-MEDIA-PLAYER) ---
   - type: conditional
@@ -127,9 +111,9 @@ cards:
         style: |
           ha-card {
             contain: content !important;
-            border-radius: 20px !important;
-            background: rgba(255, 255, 255, 0.04) !important;
-            border: 1px solid rgba(255, 255, 255, 0.1) !important;
+            border-radius: 16px !important;
+            background: var(--house-raised) !important;
+            border: none !important;
             margin: 2px 0 !important;
           }
 
@@ -141,8 +125,8 @@ cards:
         state: "on"
     card:
       type: custom:mushroom-template-card
-      primary: Curtain Call
-      secondary: Power Down Theater & Restore House Lights
+      primary: Curtain call
+      secondary: Theater off, house lights on
       icon: mdi:power
       icon_color: red
       layout: horizontal
@@ -155,15 +139,15 @@ cards:
       card_mod:
         style: |
           ha-card {
-            background: linear-gradient(145deg, rgba(244, 67, 54, 0.35), rgba(183, 28, 28, 0.15)) !important;
-            border: 1.5px solid rgba(244, 67, 54, 0.65) !important;
-            border-radius: 20px;
-            padding: 10px 14px !important;
+            background: color-mix(in srgb, var(--house-alert) 12%, var(--house-raised)) !important;
+            border: none !important;
+            border-radius: 16px !important;
+            padding: 8px !important;
             margin: 2px 0 0 0 !important;
             transition: all 0.25s ease !important;
           }
           ha-card:active { transform: scale(0.96); }
-          ha-card .primary { font-weight: 700 !important; }
+          ha-card { --tile-icon-opacity: 0.25; }
 
   # --- CONDITIONAL BATOCERA & GAMING TELEMETRY ---
   - type: conditional
@@ -243,8 +227,8 @@ cards:
                 ha-card {
                   margin: 2px 0 6px 0 !important;
                   border-radius: 16px !important;
-                  background: linear-gradient(135deg, rgba(147, 51, 234, 0.18), rgba(88, 28, 135, 0.08)) !important;
-                  border: 1px solid rgba(147, 51, 234, 0.40) !important;
+                  background: color-mix(in srgb, rgb(181, 122, 214) 12%, var(--house-raised)) !important;
+                  border: none !important;
                 }
 
   # --- CONDITIONAL SPOTIFY JUKEBOX (HI-FI LOUNGE) ---
@@ -265,9 +249,9 @@ cards:
             style: |
               ha-card {
                 margin: 6px 0 4px 0 !important;
-                border-radius: 18px !important;
-                background: linear-gradient(135deg, rgba(30, 215, 96, 0.20), rgba(15, 100, 45, 0.10)) !important;
-                border: 1px solid rgba(30, 215, 96, 0.4) !important;
+                border-radius: 16px !important;
+                background: color-mix(in srgb, var(--house-good) 12%, var(--house-raised)) !important;
+                border: none !important;
               }
         # Quick Presets (1-Tap Cast via Spotcast)
         - type: grid

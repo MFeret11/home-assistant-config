@@ -90,7 +90,11 @@
 
 {#- Weather card. full=false: now + rain line + 2-hourly strip (morning).
     full=true: adds the next five days. -#}
-{%- macro weather_panel(full=false) -%}
+{#- parts: which pieces to draw, in this order: head (icon, temperature,
+    condition, high/low), wear (clothing tip), advice (chips), rain (rain line),
+    hours (key times), days (5-day strip, needs full). The kitchen draws them all;
+    Home splits them between its hero and its forecast card. -#}
+{%- macro weather_panel(full=false, parts=['head', 'wear', 'advice', 'rain', 'hours', 'days']) -%}
   {%- set hourly = state_attr('sensor.kitchen_weather', 'hourly') or [] -%}
   {%- set daily = state_attr('sensor.kitchen_weather', 'daily') or [] -%}
   {%- set hi = state_attr('sensor.kitchen_weather', 'today_hi') -%}
@@ -104,11 +108,13 @@
   {%- set cond = states(WX) -%}
   {%- if cond in ['unknown', 'unavailable'] and hourly %}{% set cond = hourly[0].cond %}{% endif -%}
   {%- set night = is_state('sun.sun', 'below_horizon') -%}
+{%- if 'head' in parts %}
 # {{ wx_icon(cond, now_pop, night) }} {{ temp | round(0) | int if temp is number else '—' }}° · {{ _cond_text('cloudy' if cond in ['rainy'] and now_pop < 30 else cond) }}
 
 {#- The full panel's 5-day strip already shows today's high and low. -#}
 {% if not (full and daily) %}
 ### {% if hi is not none %}High {{ hi }}° · {% endif %}{% if lo is not none %}Low {{ lo }}°{% endif %}
+{%- endif %}
 {%- endif %}
 {#- The transit service ends its clothing tip with an emoji; it's swapped
     for a plain icon that matches the rest of the card, picked from the tip's
@@ -120,21 +126,21 @@
   ('Light jacket', 'mdi:thermometer'), ('T-shirt', 'mdi:tshirt-crew-outline'),
   ('Summer', 'mdi:sunglasses') ] -%}
 {%- set wear = states('sensor.commute_weather') | regex_replace('\\s*[\\U0001F000-\\U0001FFFF\\u2600-\\u27BF\\uFE0F]+$', '') %}
-{%- if wear not in ['unknown', 'unavailable', 'None', ''] %}
+{%- if 'wear' in parts and wear not in ['unknown', 'unavailable', 'None', ''] %}
 {%- set wi = namespace(icon='mdi:tshirt-crew-outline') %}
 {%- for word, icon in WEAR_ICONS | reverse if word in wear %}{% set wi.icon = icon %}{% endfor %}
 
 ### <ha-icon icon="{{ wi.icon }}"></ha-icon> {{ wear }}
 {%- endif %}
 {%- set advice = weather_advice(hourly) %}
-{%- if advice | trim %}
+{%- if 'advice' in parts and advice | trim %}
 
 {{ advice }}
 {%- endif %}
 
 {%- set rain = rain_line(hourly) | trim %}
 {#- Regular weight, so the clock and the temperature stay the loudest things. -#}
-{%- if rain %}
+{%- if 'rain' in parts and rain %}
 
 {{ rain }}
 {%- endif %}
@@ -149,16 +155,22 @@
     {%- set ns.cells = ns.cells + [{'label': 'Noon' if h.hour == 12 else h.t, 'h': h}] -%}
   {%- endfor -%}
 {%- endif %}
-{% if ns.cells %}
+{% if 'hours' in parts and ns.cells %}
 <table>
 <tr>{% for c in ns.cells %}<td>{{ c.label }}</td>{% endfor %}</tr>
 <tr>{% for c in ns.cells %}<td>{{ wx_icon(cond, now_pop, night) if loop.first else wx_icon(c.h.cond, c.h.rain, c.h.hour >= 18 or c.h.hour < 7) }}</td>{% endfor %}</tr>
 <tr>{% for c in ns.cells %}<td><b>{{ c.temp if c.temp is defined else c.h.temp }}°</b></td>{% endfor %}</tr>
+{#- Rain chance under each time, when any of them is 30% or more. -#}
+{%- if ns.cells | map(attribute='h.rain') | max >= 30 %}
+<tr>{% for c in ns.cells %}<td>{% if c.h.rain >= 30 %}<small>{{ c.h.rain }}%</small>{% endif %}</td>{% endfor %}</tr>
+{%- endif %}
 </table>
 {% endif %}
-{% if full and daily %}
+{% if 'days' in parts and full and daily %}
+{% if 'hours' in parts %}
 
 ---
+{% endif %}
 
 <table>
 <tr>{% for d in daily %}<td>{{ 'Today' if loop.first and d.day == now().strftime('%a') else d.day }}</td>{% endfor %}</tr>

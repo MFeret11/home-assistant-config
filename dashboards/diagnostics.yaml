@@ -2,7 +2,7 @@ title: Diagnostics
 views:
   - title: Diagnostics
     path: diagnostics
-    theme: House Glass  # see scripts/build_house_theme.py
+    theme: House  # themes/house.yaml
     icon: mdi:wrench-cog
     type: sections
     max_columns: 4
@@ -486,7 +486,7 @@ views:
   # Consumables, batteries and updates: everything that wears out or needs a hand.
   - title: Maintenance
     path: maintenance
-    theme: House Glass  # see scripts/build_house_theme.py
+    theme: House  # themes/house.yaml
     icon: mdi:tools
     type: sections
     max_columns: 4
@@ -744,7 +744,7 @@ views:
   # Recent activity across the house (was its own dashboard until 2026-11-18).
   - title: Activity Log
     path: activity-log
-    theme: House Glass  # see scripts/build_house_theme.py
+    theme: House  # themes/house.yaml
     icon: mdi:history
     type: sections
     max_columns: 4

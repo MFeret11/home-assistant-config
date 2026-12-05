@@ -3,7 +3,7 @@ views:
   - title: Bedroom
     path: bedroom
     icon: mdi:bed
-    theme: House Glass  # see scripts/build_house_theme.py
+    theme: House  # themes/house.yaml
     type: sections
     max_columns: 2
     sections:
@@ -44,9 +44,8 @@ views:
                   style: |
                     ha-card {
                       background: linear-gradient(135deg, rgba(156, 39, 176, 0.25), rgba(74, 20, 140, 0.12)) !important;
-                      border: 1px solid rgba(156, 39, 176, 0.5) !important;
-                      border-radius: 20px !important;
-                      box-shadow: 0 4px 16px rgba(156, 39, 176, 0.25);
+                      border: none !important;
+                      border-radius: 999px !important;
                     }
                     ha-card:active { transform: scale(0.95); }
           - type: custom:mushroom-light-card

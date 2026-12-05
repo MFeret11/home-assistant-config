@@ -1,0 +1,36 @@
+# Top of Home (2026-12 redesign): the date, then the weather right now and
+# what to wear, in the house display type. The 5-day strip sits lower, in the
+# forecast section. Markup: custom_templates/kitchen.jinja weather_panel().
+type: markdown
+content: >-
+  {% from 'kitchen.jinja' import weather_panel %}<p class="date">{{ now().strftime('%A, %B %-d') }}</p>
+
+  {{ weather_panel(false, ['head', 'wear', 'advice', 'rain']) }}
+grid_options:
+  columns: full
+  rows: auto
+card_mod:
+  style:
+    .: |
+      ha-card {
+        background: none !important;
+        padding: 8px 4px 0 !important;
+        font-size: var(--house-t-body);
+        color: var(--primary-text-color);
+      }
+    ha-markdown $: |
+      p { margin: 2px 0 !important; color: var(--secondary-text-color); }
+      p.date, p:first-child { font-size: var(--house-t-caption); margin-bottom: 6px !important; }
+      h1 {
+        display: flex; align-items: center; gap: 6px;
+        font-family: var(--house-font-display) !important;
+        font-size: 44px !important; font-weight: 500 !important;
+        line-height: 1 !important; letter-spacing: -0.02em;
+        margin: 0 0 8px !important; white-space: nowrap;
+      }
+      h1 img { width: 72px; height: 72px; margin: -16px -4px -16px -14px; }
+      h3 { font-size: var(--house-t-title) !important; font-weight: 500 !important; margin: 0 0 4px !important; color: var(--primary-text-color); }
+      h3:first-of-type { font-size: var(--house-t-body) !important; color: var(--secondary-text-color); }
+      h3 ha-icon, p ha-icon { --mdc-icon-size: 20px; vertical-align: -3px; margin-right: 4px; color: var(--secondary-text-color); }
+      span { display: inline-flex; align-items: center; gap: 6px; margin: 4px 4px 0 0; padding: 6px 12px; border-radius: 999px; background: var(--house-raised); color: var(--primary-text-color); font-size: var(--house-t-caption); font-weight: 500; }
+      span ha-icon { --mdc-icon-size: 18px; color: var(--house-accent); }

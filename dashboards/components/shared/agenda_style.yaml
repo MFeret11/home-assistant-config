@@ -11,8 +11,8 @@
   th small { display: block; margin-bottom: 4px; font-size: 13px; font-weight: 500; letter-spacing: 0.09em; text-transform: uppercase; color: #8d8f94; }
   /* Today is the first table: a soft blue band, like the weather chips. */
   table:first-of-type th, table:first-of-type td { border-top: none !important; background: rgba(120, 190, 255, 0.14); padding: 8px 0 !important; vertical-align: middle; }
-  table:first-of-type th { padding-right: 14px !important; border-radius: 14px 0 0 14px; box-shadow: inset 1px 1px 0 rgba(120, 190, 255, 0.30), inset 0 -1px 0 rgba(120, 190, 255, 0.30); }
-  table:first-of-type td { border-radius: 0 14px 14px 0; box-shadow: inset -1px 1px 0 rgba(120, 190, 255, 0.30), inset 0 -1px 0 rgba(120, 190, 255, 0.30); }
+  table:first-of-type th { padding-right: 14px !important; border-radius: 14px 0 0 14px; box-shadow: var(--house-card-outline, inset 1px 1px 0 rgba(120, 190, 255, 0.30), inset 0 -1px 0 rgba(120, 190, 255, 0.30)); }
+  table:first-of-type td { border-radius: 0 14px 14px 0; box-shadow: var(--house-card-outline, inset -1px 1px 0 rgba(120, 190, 255, 0.30), inset 0 -1px 0 rgba(120, 190, 255, 0.30)); }
   table:first-of-type th small { color: #a9d4ff; }
   table:first-of-type + table tr:first-child > * { border-top: none !important; }
   table:first-of-type { margin-bottom: 4px !important; }

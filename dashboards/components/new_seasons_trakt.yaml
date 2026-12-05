@@ -27,23 +27,23 @@ card:
     style:
       .: |
         ha-card {
-          background: rgba(33, 150, 243, 0.08) !important;
-          border: 1px solid rgba(33, 150, 243, 0.3) !important;
-          border-radius: 24px !important;
-          backdrop-filter: blur(16px);
-          box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
-          padding: 10px 16px !important;
+          background: var(--house-surface) !important;
+          border: none !important;
+          border-radius: 18px !important;
+          padding: 14px 16px 6px !important;
           /* Same gap above it as between the Lighting and Theater sections. */
           margin-top: 16px !important;
         }
+        ha-markdown { padding: 0 !important; }
       # The list sits inside ha-markdown's shadow root. The markdown card strips class
       # attributes here, so style by tag: h4 = heading, first td = show,
       # last td = season and date, small = date.
       ha-markdown $: |
-        h4 { font-size: 0.78rem; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; opacity: 0.85; margin: 0 0 6px; }
+        h4 { font-size: var(--house-t-title); font-weight: 600; margin: 0 0 6px; }
+        table { margin-bottom: 0 !important; }
         table { width: 100%; border-collapse: collapse; }
         td { border: none !important; padding: 7px 0 !important; vertical-align: middle; }
-        tr + tr td { border-top: 1px solid rgba(255, 255, 255, 0.08) !important; }
-        td:first-child { font-size: 1.05rem; font-weight: 600; line-height: 1.25; padding-right: 12px !important; }
-        td:last-child { text-align: right; white-space: nowrap; font-size: 0.9rem; line-height: 1.3; opacity: 0.85; }
-        td:last-child small { font-size: 0.8rem; opacity: 0.7; }
+        tr + tr td { border-top: 1px solid var(--house-line) !important; }
+        td:first-child { font-size: var(--house-t-body); font-weight: 600; line-height: 1.25; padding-right: 12px !important; }
+        td:last-child { text-align: right; white-space: nowrap; font-size: var(--house-t-caption); line-height: 1.3; color: var(--house-muted); }
+        td:last-child small { font-size: var(--house-t-caption); }

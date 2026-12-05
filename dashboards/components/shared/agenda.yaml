@@ -12,10 +12,11 @@ card_mod:
   style:
     .: |
       ha-card {
-        border-radius: 22px !important;
-        background: rgba(255, 255, 255, 0.04) !important;
-        border: 1px solid rgba(255, 255, 255, 0.08) !important;
-        box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
+        /* The House theme (themes/house.yaml) sets these; elsewhere, the old glass. */
+        border-radius: var(--house-card-radius, 22px) !important;
+        background: var(--house-surface, rgba(255, 255, 255, 0.04)) !important;
+        border: var(--house-card-border, 1px solid rgba(255, 255, 255, 0.08)) !important;
+        box-shadow: var(--house-card-shadow, 0 6px 24px rgba(0, 0, 0, 0.25));
         padding: 0 6px 4px;
         color: var(--primary-text-color);
       }

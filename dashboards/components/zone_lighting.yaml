@@ -1,20 +1,19 @@
+# Basement lighting: one flat card with three zone rows; a row's slider fill
+# shows the light's brightness in its own color, like a dimmer.
 type: vertical-stack
 card_mod:
   style: |
     #root > * { margin-bottom: 8px !important; }
+    #root > :last-child { margin-bottom: 0 !important; }
     #root {
-      background: rgba(255, 193, 7, 0.08) !important;
-      border: 1px solid rgba(255, 193, 7, 0.3) !important;
-      border-radius: 24px !important;
-      backdrop-filter: blur(16px);
-      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
+      background: var(--house-surface) !important;
+      border-radius: 18px !important;
       padding: 12px !important;
-      transition: all 0.3s cubic-bezier(0.25, 1, 0.5, 1) !important;
     }
 cards:
-  # Header row: "Lighting" with the mode and theme on the left, and on the right
-  # the Themes chip, which opens the Themes pop-up (components/theme_library_popup.yaml):
-  # search, filter, pick, or edit and save themes.
+  # Heading: "Lighting" and the mode (and theme, in Social), with the Themes
+  # pill on the right, which opens the Themes pop-up
+  # (components/theme_library_popup.yaml).
   - type: horizontal-stack
     card_mod:
       style: |
@@ -25,31 +24,23 @@ cards:
       - type: custom:mushroom-template-card
         primary: Lighting
         secondary: >-
-          {% if is_state('input_select.basement_lighting_mode', 'Social Mode') %}Social{% set label = state_attr('sensor.basement_palette', 'label') %}{{ ' • ' ~ label if label else '' }}{% else %}Daily Driver{% endif %}
+          {% if is_state('input_select.basement_lighting_mode', 'Social Mode') %}Social{% set label = state_attr('sensor.basement_palette', 'label') %}{{ ' · ' ~ label if label else '' }}{% else %}Daily driver{% endif %}
         icon: mdi:lightbulb-multiple
         icon_color: amber
         layout: horizontal
-        card_mod:
+        card_mod: &section_heading
           style: |
             ha-card {
               background: none !important;
               border: none !important;
               box-shadow: none !important;
               padding: 0 4px !important;
-              margin: 0 0 2px 0 !important;
-            }
-            ha-card .primary {
-              font-size: 0.78rem !important;
-              font-weight: 700 !important;
-              letter-spacing: 1.2px !important;
-              text-transform: uppercase !important;
-              opacity: 0.85 !important;
-            }
-            ha-card .secondary { font-size: 0.7rem !important; opacity: 0.6 !important; }
-            ha-card mushroom-shape-icon {
-              --shape-size: 24px !important;
-              --icon-size: 16px !important;
-              --shape-color: transparent !important;
+              --tile-icon-opacity: 0;
+              --ha-tile-info-primary-font-size: var(--house-t-title);
+              --ha-tile-info-primary-font-weight: 600;
+              --ha-tile-info-primary-line-height: 24px;
+              --ha-tile-info-secondary-font-size: var(--house-t-caption);
+              --ha-tile-info-secondary-color: var(--house-muted);
             }
       - type: custom:mushroom-chips-card
         alignment: end
@@ -102,18 +93,20 @@ cards:
           haptic: medium
     # Tint follows the light: its own color when it reports one, warm amber
     # when on without color, neutral when off. config.entity is the card's entity.
+    # A flat row on the raised tone. While the light is on, the slider fill
+    # (its brightness) shows in the light's own color, like a dimmer.
     card_mod: &zone_slider_style
       style: |
-        {% set on = is_state(config.entity, 'on') %}
-        {% set rgb = state_attr(config.entity, 'rgb_color') %}
-        {% set c = (rgb | join(', ')) if (on and rgb) else ('255, 193, 7' if on else '255, 255, 255') %}
-        ha-card { border: none !important; background: none !important;}
-        .bubble-container {
-          border: 1px solid rgba({{ c }}, {{ 0.5 if on else 0.12 }}) !important;
-          border-radius: 20px !important;
-          background: linear-gradient(135deg, rgba({{ c }}, {{ 0.20 if on else 0.05 }}), rgba({{ c }}, {{ 0.07 if on else 0.03 }})) !important;
-          transition: background 0.4s ease, border-color 0.4s ease !important;
+        ha-card {
+          border: none !important;
+          background: none !important;
+          --bubble-button-main-background-color: var(--house-raised);
+          --bubble-button-border-radius: 16px;
+          --bubble-button-icon-background-color: var(--house-ink);
+          --bubble-sub-button-background-color: var(--house-ink);
         }
+        .bubble-container { border: none !important; }
+        .bubble-range-fill { opacity: 0.35 !important; }
 
   # 2. Theater Zone Master
   - type: custom:bubble-card
