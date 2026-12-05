@@ -14,8 +14,10 @@ card:
   # A two-column list: the show on the left, then the season and the date
   # (muted) on one line on the right, so the names are easy to scan from the couch.
   content: >-
-    {# The first item in "data" is the integration's display template, not a show #}
-    {% set shows = (state_attr('sensor.trakt_upcoming_premieres', 'data') or [])[1:] %}
+    {# The first item in "data" is the integration's display template, not a show.
+       Trakt can list the same premiere twice (e.g. as a new season and a new show),
+       so keep one per episode link. #}
+    {% set shows = (state_attr('sensor.trakt_upcoming_premieres', 'data') or [])[1:] | unique(attribute='deep_link') | list %}
     <h4>New seasons</h4>
     <table>
     {%- for s in shows %}
