@@ -70,14 +70,11 @@
 
 {#- Game-stats card (dashboards/components/home/now_watching.yaml): the Philly
     game on the TV right now (sensor.now_watching_game, pyscript/now_watching.py).
-    Score and clock, then what the sport has: down and distance and timeouts
-    (football), count, outs and runners (baseball), shots (hockey), and each
-    side's chance to win. Then anyone having a big game and each team's
-    leaders (attributes of game_entity, from pyscript/now_watching.py). -#}
+    Score and clock, then each team's leaders (attribute of game_entity, from
+    pyscript/now_watching.py). -#}
 {%- macro watching_panel(entity, game_entity='sensor.now_watching_game') -%}
   {%- set s = states(entity) -%}
   {%- set a = states[entity].attributes if states[entity] is not none else {} -%}
-  {%- set sport = a.get('sport') -%}
   {%- set us, them = a.get('team_abbr') or '—', a.get('opponent_abbr') or '—' -%}
   {%- if s == 'PRE' -%}
     {%- set d = as_datetime(a.get('date'), none) -%}
@@ -88,33 +85,7 @@
 <table>
 <tr><td><img src="{{ a.get('team_logo') }}" height="44"><br>{{ us }} <small>{{ a.get('team_record') or '' }}</small></td><td><b>{{ a.get('team_score') or '0' }} – {{ a.get('opponent_score') or '0' }}</b><br><small>{{ when }}</small></td><td><img src="{{ a.get('opponent_logo') }}" height="44"><br>{{ them }} <small>{{ a.get('opponent_record') or '' }}</small></td></tr>
 </table>
-{%- if s == 'IN' %}
-  {%- set lines = [] -%}
-  {%- if sport == 'football' and a.get('down_distance_text') -%}
-    {%- set ball = us if a.get('possession') == a.get('team_id') else them if a.get('possession') == a.get('opponent_id') else '' -%}
-    {%- set lines = lines + [(ball ~ ' ball · ' if ball else '') ~ a.get('down_distance_text')] -%}
-  {%- elif sport == 'baseball' and a.get('outs') is not none -%}
-    {%- set bases = [] -%}
-    {%- for key, label in [('on_first', '1st'), ('on_second', '2nd'), ('on_third', '3rd')] if a.get(key) -%}
-      {%- set bases = bases + [label] -%}
-    {%- endfor -%}
-    {%- set lines = lines + [a.get('outs') ~ ' out · ' ~ (a.get('balls') or 0) ~ '-' ~ (a.get('strikes') or 0) ~ ' count' ~ (' · on ' ~ bases | join(', ') if bases else '')] -%}
-  {%- elif sport == 'hockey' and a.get('team_shots_on_target') is not none -%}
-    {%- set lines = lines + ['Shots ' ~ us ~ ' ' ~ a.get('team_shots_on_target') ~ ' · ' ~ them ~ ' ' ~ a.get('opponent_shots_on_target')] -%}
-  {%- endif -%}
-  {%- if a.get('team_timeouts') is not none and sport in ['football', 'basketball'] -%}
-    {%- set lines = lines + ['Timeouts ' ~ us ~ ' ' ~ a.get('team_timeouts') ~ ' · ' ~ them ~ ' ' ~ a.get('opponent_timeouts')] -%}
-  {%- endif -%}
-  {%- set p = a.get('team_win_probability') -%}
-  {%- if p is number -%}
-    {%- set lines = lines + ['Chance to win ' ~ us ~ ' ' ~ (p * 100) | round | int ~ '% · ' ~ them ~ ' ' ~ (100 - (p * 100) | round | int) ~ '%'] -%}
-  {%- endif %}
-{% for line in lines %}{{ line }}<br>{% endfor %}
-{%- endif %}
 {%- if s in ['IN', 'POST'] %}
-  {%- for line in state_attr(game_entity, 'big_games') or [] %}
-<b>Big game</b> · {{ line }}<br>
-  {%- endfor %}
   {%- set leaders = state_attr(game_entity, 'leaders') or [] %}
   {%- if leaders %}
     {#- One small table per team, stacked, so each player line gets the full
@@ -131,10 +102,12 @@
 {%- endif %}
 {%- endmacro -%}
 
-{#- Who is watching through xTeVe (sensor.tv_remote_viewers): one line each,
-    "Dad · 29.1 WTXFDT · Live: NFL Football · since 4:20 PM". -#}
+{#- Who is watching through xTeVe (sensor.tv_remote_viewers): two short lines
+    each, so nothing wraps on a phone:
+    "Dad · since 4:20 PM" then "29.1 WTXFDT · Live: NFL Football". -#}
 {%- macro remote_viewers_panel() -%}
 {%- for v in state_attr('sensor.tv_remote_viewers', 'viewers') or [] %}
-<b>{{ v.name }}</b> · {{ v.channel or 'Live TV' }}{{ ' · ' ~ v.program if v.program }} · <small>since {{ as_datetime(v.since).strftime('%-I:%M %p') }}</small><br>
+<p><b>{{ v.name }}</b> <small>· since {{ as_datetime(v.since).strftime('%-I:%M %p') }}</small><br>
+{{ v.channel or 'Live TV' }}{{ ' · ' ~ v.program if v.program }}</p>
 {%- endfor %}
 {%- endmacro -%}
