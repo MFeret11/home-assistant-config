@@ -163,14 +163,14 @@ def _projector_cooldown_body():
 # receiver stays off on those wakes (scrcpy, updates), and a real session always
 # turns it on, so: lamp lit for 2 minutes with the theater not in use = stray.
 # This also catches a session end whose CEC standby didn't take.
-def _notify(message):
+def _notify(message, title=NOTIFY_TITLE, notification_id="projector_stray_wake"):
     try:
-        persistent_notification.create(title=NOTIFY_TITLE, message=message,
-                                       notification_id="projector_stray_wake")
+        persistent_notification.create(title=title, message=message,
+                                       notification_id=notification_id)
     except Exception as e:
         log.warning(f"[Interlocks] persistent notification failed: {e}")
     try:
-        notify.ntfy(title=NOTIFY_TITLE, message=message)
+        notify.ntfy(title=title, message=message)
     except Exception as e:
         log.warning(f"[Interlocks] ntfy failed: {e}")
 
@@ -231,8 +231,13 @@ def shutdown_batocera():
         try:
             button.press(entity_id=btn)
             return
-        except Exception:
-            continue
+        except Exception as e:
+            log.warning(f"[Interlocks] Batocera shutdown via {btn} failed: {e}")
+    # Neither button worked. The relay stays on (it opens only once the draw
+    # drops), which is safe for the file system, but the box keeps running.
+    log.error("[Interlocks] Batocera clean shutdown could not be sent. Relay left on.")
+    _notify("Batocera didn't accept the shutdown command, so it's still running and its power was left on. Shut it down from its menu.",
+            title="Batocera", notification_id="batocera_shutdown_failed")
 
 
 @state_trigger("float(sensor.batocera_current) < 0.05", state_hold=12)

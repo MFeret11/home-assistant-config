@@ -3670,7 +3670,9 @@ def test_post_power_restoration_sweep_occupied_suppressed():
     spy.clear()
     basement.post_power_restoration_sweep()
 
-    assert not spy.was_called("light", "turn_off"), "FAIL: Lights turned off despite occupant present!"
+    swept = _swept_lights()
+    assert not set(swept) & {"light.zigbee_basement_lights", "light.theater_dimmer", "light.stairlights"}, \
+        f"FAIL: Basement lights turned off despite occupant present! {swept}"
     print("  ✓ [PowerOutageSweep] test_post_power_restoration_sweep_occupied_suppressed PASSED (occupancy respected)")
 
 
@@ -3690,6 +3692,123 @@ def test_power_restoration_skipped_on_ha_restart():
     finally:
         basement._host_uptime_s = original
     print("  ✓ [PowerOutageSweep] test_power_restoration_skipped_on_ha_restart PASSED (restart skips, fresh boot sweeps)")
+
+
+class _FailingDomain:
+    """A service domain whose every call raises, like an offline device."""
+    def __init__(self, domain):
+        self._domain = domain
+
+    def __getattr__(self, service):
+        def _call(**kwargs):
+            spy.record(self._domain, service, **kwargs)
+            raise RuntimeError(f"{self._domain}.{service} failed (device offline)")
+        return _call
+
+
+def _swept_lights():
+    """Every light entity the spy saw turned off."""
+    out = []
+    for c in spy.calls:
+        if c["domain"] == "light" and c["service"] == "turn_off":
+            e = c["kwargs"].get("entity_id")
+            out.extend(e if isinstance(e, list) else [e])
+    return out
+
+
+def _vacant_after_outage():
+    setup_clean_environment()
+    state.set("binary_sensor.theater_in_use", "off")
+    state.set("media_player.theater_receiver", "off")
+    state.set("binary_sensor.bottom_stairs", "off")
+    state.set("binary_sensor.basement_stairs_door_sensor", "off")
+
+
+def test_power_sweep_turns_off_bulbs_ha_still_shows_off():
+    """After a cut, HA can still show a bulb as off (restored from before the outage)
+    while it is really on. The sweep must send off anyway."""
+    _vacant_after_outage()
+    for e in ["light.zigbee_basement_lights", "light.theater_dimmer", "light.stairlights",
+              "light.zigbee_bedroom_lights", "light.bedroom_lamp_1", "light.bedroom_light_2"]:
+        state.set(e, "off")
+    spy.clear()
+    basement.post_power_restoration_sweep()
+    swept = _swept_lights()
+    for e in ["light.zigbee_basement_lights", "light.theater_dimmer", "light.stairlights",
+              "light.zigbee_bedroom_lights"]:
+        assert e in swept, f"FAIL: {e} not swept because HA showed it off: {swept}"
+    assert spy.was_called("notify", "ntfy"), "FAIL: No power-cut notification!"
+    print("  ✓ [PowerOutageSweep] test_power_sweep_turns_off_bulbs_ha_still_shows_off PASSED")
+
+
+def test_power_sweep_survives_an_offline_device():
+    """Right after an outage the receiver may be unreachable. Its failed call must not
+    stop the bedroom sweep or the notification."""
+    _vacant_after_outage()
+    state.set("media_player.theater_receiver_zone_2", "on")
+    original = builtins.media_player
+    builtins.media_player = _FailingDomain("media_player")
+    try:
+        spy.clear()
+        basement.post_power_restoration_sweep()
+    finally:
+        builtins.media_player = original
+    assert "light.zigbee_bedroom_lights" in _swept_lights(), "FAIL: Bedroom skipped after a failed call!"
+    assert spy.was_called("notify", "ntfy"), "FAIL: Notification skipped after a failed call!"
+    print("  ✓ [PowerOutageSweep] test_power_sweep_survives_an_offline_device PASSED")
+
+
+def test_power_sweep_second_pass_rechecks_vacancy():
+    """The second pass catches bulbs that rejoined late, but not if someone came down meanwhile."""
+    _vacant_after_outage()
+    passes = {"basement": 0}
+
+    def someone_arrives(secs):
+        if secs == basement.POWER_RESTORE_SECOND_PASS_S:
+            state.set("binary_sensor.bottom_stairs", "on")
+    mock_task.sleep_hook = someone_arrives
+    spy.clear()
+    basement.post_power_restoration_sweep()
+    for c in spy.calls:
+        if c["domain"] == "light" and c["service"] == "turn_off" \
+                and "light.zigbee_basement_lights" in (c["kwargs"].get("entity_id") or []):
+            passes["basement"] += 1
+    assert passes["basement"] == 1, f"FAIL: Basement swept {passes['basement']} times; second pass ignored the arrival!"
+    bedroom = [c for c in spy.calls if c["domain"] == "light" and c["service"] == "turn_off"
+               and "light.zigbee_bedroom_lights" in (c["kwargs"].get("entity_id") or [])]
+    assert len(bedroom) == 2, f"FAIL: Bedroom should get both passes, got {len(bedroom)}"
+    print("  ✓ [PowerOutageSweep] test_power_sweep_second_pass_rechecks_vacancy PASSED")
+
+
+def test_watchdog_alert_falls_back_when_ntfy_fails():
+    """A broken ntfy must not hide a watchdog alert: it goes to HA's notification panel."""
+    setup_clean_environment()
+    original = builtins.notify
+    builtins.notify = _FailingDomain("notify")
+    try:
+        spy.clear()
+        watchdog.transit_service_down_alert()
+    finally:
+        builtins.notify = original
+    assert spy.was_called("persistent_notification", "create"), "FAIL: Alert lost when ntfy failed!"
+    print("  ✓ [Watchdog] test_watchdog_alert_falls_back_when_ntfy_fails PASSED")
+
+
+def test_batocera_shutdown_failure_is_reported():
+    """If Batocera can't be told to shut down, say so; never cut its relay."""
+    setup_clean_environment()
+    state.set("switch.batocera", "on")
+    state.set("sensor.batocera_current", "0.40")
+    original = builtins.button
+    builtins.button = _FailingDomain("button")
+    try:
+        spy.clear()
+        interlocks.shutdown_batocera()
+    finally:
+        builtins.button = original
+    assert spy.was_called("persistent_notification", "create"), "FAIL: Failed Batocera shutdown not reported!"
+    assert not spy.was_called("switch", "turn_off", "switch.batocera"), "FAIL: Relay cut on a running Batocera!"
+    print("  ✓ [Interlocks] test_batocera_shutdown_failure_is_reported PASSED")
 
 
 def _boot_time_iso(seconds_ago):
@@ -5024,6 +5143,11 @@ if __name__ == "__main__":
         test_post_power_restoration_sweep_vacant,
         test_post_power_restoration_sweep_occupied_suppressed,
         test_power_restoration_skipped_on_ha_restart,
+        test_power_sweep_turns_off_bulbs_ha_still_shows_off,
+        test_power_sweep_survives_an_offline_device,
+        test_power_sweep_second_pass_rechecks_vacancy,
+        test_watchdog_alert_falls_back_when_ntfy_fails,
+        test_batocera_shutdown_failure_is_reported,
         test_host_uptime_comes_from_system_monitor,
         test_reload_with_people_downstairs_never_sweeps,
         test_fresh_boot_still_sweeps,

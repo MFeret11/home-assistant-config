@@ -10,6 +10,20 @@ DISK_CLEAR_PCT = 80.0
 _alert_latched = {"thermal": False, "storage": False}
 
 
+def _alert(title, message):
+    """Push an alert via ntfy. If ntfy fails, log it and leave the alert in HA's
+    notification panel instead, so a broken ntfy can't hide a warning."""
+    try:
+        notify.ntfy(title=title, message=message)
+        return
+    except Exception as e:
+        log.warning(f"[Watchdog] ntfy failed for '{title}': {e}")
+    try:
+        persistent_notification.create(title=title, message=message)
+    except Exception as e:
+        log.error(f"[Watchdog] Alert could not be delivered at all: '{title}': {e}")
+
+
 def safe_float_get(entity_id: str, default=None):
     """Safely retrieves a float state value without throwing NameError if the entity is missing."""
     try:
@@ -55,49 +69,37 @@ def get_disk_usage():
 def pi4_thermal_alert():
     """Sends the Raspberry Pi 4 CPU thermal warning via ntfy."""
     curr_temp = get_cpu_temp()
-    try:
-        notify.ntfy(
-            title="🔥 RPi 4 Thermal Warning (>65°C)",
-            message=f"Raspberry Pi 4 CPU temperature reached {curr_temp}°C. Check active fan or cabinet airflow.",
-        )
-    except Exception:
-        pass
+    _alert(
+        "🔥 RPi 4 Thermal Warning (>65°C)",
+        f"Raspberry Pi 4 CPU temperature reached {curr_temp}°C. Check active fan or cabinet airflow.",
+    )
 
 
 def pi4_storage_alert():
     """Sends the USB SSD storage warning via ntfy (prevents SQLite DB write locks)."""
     disk_usage = get_disk_usage()
-    try:
-        notify.ntfy(
-            title="💾 Crucial BX500 SSD Storage Warning (>85%)",
-            message=f"Crucial BX500 SSD (CT240BX500SSD1) disk usage reached {disk_usage}%. Review recorder purge settings or remove old logs.",
-        )
-    except Exception:
-        pass
+    _alert(
+        "💾 Crucial BX500 SSD Storage Warning (>85%)",
+        f"Crucial BX500 SSD (CT240BX500SSD1) disk usage reached {disk_usage}%. Review recorder purge settings or remove old logs.",
+    )
 
 
 @state_trigger("binary_sensor.transit_microservice == 'off'", state_hold=120)
 def transit_service_down_alert():
     """Pushes an alert via ntfy.sh if the transit microservice is down for 2 minutes."""
-    try:
-        notify.ntfy(
-            title="🚨 Transit Microservice Offline",
-            message="FastAPI container on port 8000 has stopped responding. Commute tracking and morning kiosk alerts are paused.",
-        )
-    except Exception:
-        pass
+    _alert(
+        "🚨 Transit Microservice Offline",
+        "FastAPI container on port 8000 has stopped responding, or its push scheduler has stopped. Commute tracking and pushes are paused.",
+    )
 
 
 @state_trigger("float(sensor.projector_current) > 0.8 and binary_sensor.theater_in_use == 'off'", state_hold=300)
 def unexpected_projector_power_draw_alert():
     """Alerts if Optoma projector is drawing active lamp power (>0.8A) while the theater is unmanaged/off."""
-    try:
-        notify.ntfy(
-            title="⚠️ Unattended Projector Power Draw",
-            message="Optoma projector is drawing active lamp power (~2.5A) while Theater In-Use is OFF. Verify status.",
-        )
-    except Exception:
-        pass
+    _alert(
+        "⚠️ Unattended Projector Power Draw",
+        "Optoma projector is drawing active lamp power (~2.5A) while Theater In-Use is OFF. Verify status.",
+    )
 
 
 @service

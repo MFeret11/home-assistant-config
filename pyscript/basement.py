@@ -1172,55 +1172,72 @@ def power_restoration_on_boot():
     post_power_restoration_sweep()
 
 
-@service
-def post_power_restoration_sweep():
-    """
-    Sweeps basement and bedroom loads after mains power restoration.
-    When mains AC cuts and restores, Zigbee bulbs (Third Reality) default to ON (100% white).
-    If areas are vacant / presence is not locked, automatically extinguishes the bulbs
-    and notifies via ntfy.sh so lights don't burn unattended. Can also be called on demand.
-    """
-    task.sleep(45.0)
+# What the power-cut sweep turns off. A bulb that just got its power back can
+# take a while to rejoin the Zigbee network, so the sweep makes a second pass
+# this long after the first.
+BASEMENT_SWEEP_LIGHTS = [THEATER_DIMMER, MASTER_ZIGBEE_GROUP, STAIRLIGHTS]
+BEDROOM_SWEEP_LIGHTS = [BEDROOM_ZIGBEE_GROUP, BEDROOM_LAMP_1, BEDROOM_LAMP_2]
+POWER_RESTORE_SECOND_PASS_S = 60
 
+
+def _basement_vacant_for_sweep() -> bool:
+    """Nobody downstairs and no theater session, so the sweep may turn the basement off."""
     theater_active = (
         safe_state_get(THEATER_IN_USE) == "on"
         or safe_state_get(THEATER_MODE) in ["movie", "game", "music", "sports"]
         or safe_state_get(RECEIVER) == "on"
     )
-    motion_active = safe_state_get(BOTTOM_STAIRS_MOTION) == "on"
-    door_open = safe_state_get(DOOR_SENSOR) == "on"
-    presence_locked = is_presence_locked()
+    return not (
+        theater_active
+        or safe_state_get(BOTTOM_STAIRS_MOTION) == "on"
+        or safe_state_get(DOOR_SENSOR) == "on"
+        or is_presence_locked()
+    )
+
+
+@service
+def post_power_restoration_sweep():
+    """
+    Sweeps basement and bedroom loads after mains power restoration.
+    When mains AC cuts and restores, Zigbee bulbs (Third Reality) default to ON (100% white).
+    If areas are vacant / presence is not locked, turns the bulbs off and notifies via
+    ntfy so lights don't burn unattended. Can also be called on demand.
+
+    Right after an outage HA can still show a bulb as it was before the cut until the
+    bulb reports in, so the sweep sends "off" whatever the reported state (off to an
+    off bulb does nothing), and makes a second pass for bulbs still rejoining. Every
+    call goes through safe_service: some devices are still offline then, and one
+    failure must not stop the rest of the sweep or the notification.
+    """
+    task.sleep(45.0)
 
     swept_areas = []
+    for sweep_pass in range(2):
+        if sweep_pass:
+            task.sleep(POWER_RESTORE_SECOND_PASS_S)
 
-    # 1. Basement & Theater Sweep
-    if not (theater_active or motion_active or door_open or presence_locked):
-        basement_monitored = [THEATER_DIMMER, MASTER_ZIGBEE_GROUP, STAIRLIGHTS]
-        active_basement = [e for e in basement_monitored if safe_state_get(e) == "on"]
-
-        if active_basement or safe_state_get(BIAS_LIGHTS) == "on":
-            log.warning(f"[PowerRestore] Active basement loads detected after reboot with vacant room: {active_basement}. Executing safety sweep.")
-            _room_lights_off(2)
-
+        # 1. Basement & Theater Sweep (vacancy checked again on each pass)
+        if _basement_vacant_for_sweep():
+            log.warning(f"[PowerRestore] Basement vacant after a power cut. Sweeping lights off (pass {sweep_pass + 1}/2).")
+            safe_service(light.turn_off, entity_id=BASEMENT_SWEEP_LIGHTS, transition=2)
+            safe_service(switch.turn_off, entity_id=BIAS_LIGHTS)
             if safe_state_get(RECEIVER_ZONE_2) == "on":
-                media_player.turn_off(entity_id=RECEIVER_ZONE_2)
+                safe_service(media_player.turn_off, entity_id=RECEIVER_ZONE_2)
+            if "Basement" not in swept_areas:
+                swept_areas.append("Basement")
 
-            swept_areas.append("Basement")
-
-    # 2. Bedroom Zigbee Lamps Sweep
-    if not presence_locked:
-        bedroom_monitored = [BEDROOM_ZIGBEE_GROUP, BEDROOM_LAMP_1, BEDROOM_LAMP_2]
-        active_bedroom = [e for e in bedroom_monitored if safe_state_get(e) == "on"]
-        if active_bedroom:
-            log.warning(f"[PowerRestore] Active bedroom loads detected after reboot: {active_bedroom}. Executing safety sweep.")
-            light.turn_off(entity_id=[BEDROOM_ZIGBEE_GROUP, BEDROOM_LAMP_1, BEDROOM_LAMP_2], transition=2)
-            swept_areas.append("Bedroom")
+        # 2. Bedroom Zigbee Lamps Sweep
+        if not is_presence_locked():
+            log.warning(f"[PowerRestore] Sweeping bedroom lamps off (pass {sweep_pass + 1}/2).")
+            safe_service(light.turn_off, entity_id=BEDROOM_SWEEP_LIGHTS, transition=2)
+            if "Bedroom" not in swept_areas:
+                swept_areas.append("Bedroom")
 
     if swept_areas:
         safe_service(
             notify.ntfy,
             title="⚡ Power Restored — Safety Sweep Executed",
-            message=f"Home Assistant rebooted following power cut. Extinguished smart bulbs that defaulted ON in: {', '.join(swept_areas)}. System healthy.",
+            message=f"Home Assistant rebooted following power cut. Turned off smart bulbs (they come back on after a cut) in: {', '.join(swept_areas)}.",
         )
 
 
