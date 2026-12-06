@@ -95,22 +95,20 @@ def main():
             leader("sacks", 2, "2", "N. Smith Jr.")]},
         {"team": {"id": "22", "abbreviation": "ARI"}, "leaders": [
             leader("rushingYards", 38, "10 CAR, 38 YDS", "T. Allgeier")]}]}
-    rows, big = nw.game_leaders(football, "football", "21", nw.LEADER_ROWS, nw.BASEBALL_BIG)
+    rows = nw.game_leaders(football, "football", "21", nw.LEADER_ROWS)
     results.append(check("football table rows", [r["label"] for r in rows], ["Pass", "Rush"]))
     results.append(check("our leader on our side", (rows[1]["us"], rows[1]["them"]), ("S. Barkley", "T. Allgeier")))
-    results.append(check("big games", big, ["S. Barkley (PHI) · 24 CAR, 142 YDS, 2 TD",
-                                            "N. Smith Jr. (PHI) · 2 sacks"]))
     baseball = {"players": [{"team": {"id": "22", "abbreviation": "PHI"}, "statistics": [
         {"labels": ["H-AB", "H", "RBI", "HR"], "athletes": [
             {"athlete": {"shortName": "K. Schwarber"}, "stats": ["2-4", "2", "4", "2"]},
             {"athlete": {"shortName": "B. Harper"}, "stats": ["1-3", "1", "0", "0"]}]},
         {"labels": ["IP", "ER", "K"], "athletes": [
             {"athlete": {"shortName": "C. Sanchez"}, "stats": ["7.0", "1", "11"]}]}]}]}
-    rows, big = nw.game_leaders(baseball, "baseball", "22", nw.LEADER_ROWS, nw.BASEBALL_BIG)
+    rows = nw.game_leaders(baseball, "baseball", "22", nw.LEADER_ROWS)
     results.append(check("baseball best hitter", (rows[0]["us"], rows[0]["us_line"]),
                          ("K. Schwarber", "2-4, 2 HR, 4 RBI")))
-    results.append(check("baseball big games", big, ["K. Schwarber (PHI) · 2-4, 2 HR, 4 RBI",
-                                                     "C. Sanchez (PHI) · 7.0 IP, 11 K, 1 ER"]))
+    results.append(check("baseball starting pitcher", (rows[1]["us"], rows[1]["us_line"]),
+                         ("C. Sanchez", "7.0 IP, 11 K, 1 ER")))
 
     print(f"{sum(results)}/{len(results)} passed")
     sys.exit(0 if all(results) else 1)
