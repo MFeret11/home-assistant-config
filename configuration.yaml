@@ -107,6 +107,8 @@ recorder:
       - sensor.vaculina_task_type
       - sensor.gaming_pc_active_game
       - binary_sensor.pixel_8_music_active
+      # Kitchen tablet plug's current reading: ~1.2k rows/day, unused (2026-12-06).
+      - sensor.kitchen_tablet_mains_current
   # No include list on purpose: with exclude-only filters HA records everything
   # not listed above, so the receiver and projector power state stay recorded.
 
