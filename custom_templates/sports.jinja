@@ -67,3 +67,58 @@
 {%- endfor %}
 </table>
 {%- endmacro -%}
+
+{#- Game-stats card (dashboards/components/home/now_watching.yaml): the Philly
+    game on the TV right now (sensor.now_watching_game, pyscript/now_watching.py).
+    Score and clock, then what the sport has: down and distance and timeouts
+    (football), count, outs and runners (baseball), shots (hockey); the last
+    play, and each side's chance to win. -#}
+{%- macro watching_panel(entity) -%}
+  {%- set s = states(entity) -%}
+  {%- set a = states[entity].attributes if states[entity] is not none else {} -%}
+  {%- set sport = a.get('sport') -%}
+  {%- set us, them = a.get('team_abbr') or '—', a.get('opponent_abbr') or '—' -%}
+  {%- if s == 'PRE' -%}
+    {%- set d = as_datetime(a.get('date'), none) -%}
+    {%- set when = 'Starts ' ~ (d | as_local).strftime('%-I:%M %p') if d is not none else 'Starting soon' -%}
+  {%- elif s == 'POST' -%}{%- set when = 'Final' -%}
+  {%- else -%}{%- set when = a.get('clock') or 'Live' -%}
+  {%- endif -%}
+<table>
+<tr><td><img src="{{ a.get('team_logo') }}" height="44"><br>{{ us }} <small>{{ a.get('team_record') or '' }}</small></td><td><b>{{ a.get('team_score') or '0' }} – {{ a.get('opponent_score') or '0' }}</b><br><small>{{ when }}</small></td><td><img src="{{ a.get('opponent_logo') }}" height="44"><br>{{ them }} <small>{{ a.get('opponent_record') or '' }}</small></td></tr>
+</table>
+{%- if s == 'IN' %}
+  {%- set lines = [] -%}
+  {%- if sport == 'football' and a.get('down_distance_text') -%}
+    {%- set ball = us if a.get('possession') == a.get('team_id') else them if a.get('possession') == a.get('opponent_id') else '' -%}
+    {%- set lines = lines + [(ball ~ ' ball · ' if ball else '') ~ a.get('down_distance_text')] -%}
+  {%- elif sport == 'baseball' and a.get('outs') is not none -%}
+    {%- set bases = [] -%}
+    {%- for key, label in [('on_first', '1st'), ('on_second', '2nd'), ('on_third', '3rd')] if a.get(key) -%}
+      {%- set bases = bases + [label] -%}
+    {%- endfor -%}
+    {%- set lines = lines + [a.get('outs') ~ ' out · ' ~ (a.get('balls') or 0) ~ '-' ~ (a.get('strikes') or 0) ~ ' count' ~ (' · on ' ~ bases | join(', ') if bases else '')] -%}
+  {%- elif sport == 'hockey' and a.get('team_shots_on_target') is not none -%}
+    {%- set lines = lines + ['Shots ' ~ us ~ ' ' ~ a.get('team_shots_on_target') ~ ' · ' ~ them ~ ' ' ~ a.get('opponent_shots_on_target')] -%}
+  {%- endif -%}
+  {%- if a.get('team_timeouts') is not none and sport in ['football', 'basketball'] -%}
+    {%- set lines = lines + ['Timeouts ' ~ us ~ ' ' ~ a.get('team_timeouts') ~ ' · ' ~ them ~ ' ' ~ a.get('opponent_timeouts')] -%}
+  {%- endif -%}
+  {%- set p = a.get('team_win_probability') -%}
+  {%- if p is number -%}
+    {%- set lines = lines + ['Chance to win ' ~ us ~ ' ' ~ (p * 100) | round | int ~ '% · ' ~ them ~ ' ' ~ (100 - (p * 100) | round | int) ~ '%'] -%}
+  {%- endif %}
+{% for line in lines %}{{ line }}<br>{% endfor %}
+  {%- if a.get('last_play') %}
+<small>{{ a.get('last_play') | trim }}</small>
+  {%- endif %}
+{%- endif %}
+{%- endmacro -%}
+
+{#- Who is watching through xTeVe (sensor.tv_remote_viewers): one line each,
+    "Dad · 29.1 WTXFDT · Live: NFL Football · since 4:20 PM". -#}
+{%- macro remote_viewers_panel() -%}
+{%- for v in state_attr('sensor.tv_remote_viewers', 'viewers') or [] %}
+<b>{{ v.name }}</b> · {{ v.channel or 'Live TV' }}{{ ' · ' ~ v.program if v.program }} · <small>since {{ as_datetime(v.since).strftime('%-I:%M %p') }}</small><br>
+{%- endfor %}
+{%- endmacro -%}

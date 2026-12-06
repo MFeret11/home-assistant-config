@@ -135,6 +135,12 @@ views:
           - !include components/shared/commute_am.yaml
           - !include components/shared/commute_pm.yaml
 
+          # Live TV: game stats while a Philly game is on a tuner, and who is
+          # watching through xTeVe (pyscript/now_watching.py). Each card hides
+          # itself when there's nothing to show.
+          - type: vertical-stack
+            cards: !include components/home/now_watching.yaml
+
           # 2. Theater in use
           - type: conditional
             conditions:

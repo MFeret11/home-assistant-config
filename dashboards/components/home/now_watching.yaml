@@ -1,0 +1,48 @@
+# TV cards for the Live activity section (pyscript/now_watching.py).
+# 1. Game stats while a Philly game is on an HDHomeRun tuner.
+# 2. Who is watching live TV through xTeVe (Dad, Brother over Tailscale).
+# Markup: custom_templates/sports.jinja watching_panel() / remote_viewers_panel().
+- type: markdown
+  content: >-
+    {% from 'sports.jinja' import watching_panel %}{{ watching_panel(states('sensor.now_watching_game')) }}
+  visibility:
+    - condition: state
+      entity: sensor.now_watching_game
+      state_not: none
+    - condition: state
+      entity: sensor.now_watching_game
+      state_not: unknown
+  grid_options:
+    columns: full
+    rows: auto
+  card_mod:
+    style:
+      .: |
+        ha-card { padding: 6px 16px 10px; font-size: 15px; }
+      # The markdown card strips class attributes: style by tag. Row of three
+      # cells: our team, score + clock, their team.
+      ha-markdown $: |
+        table { width: 100%; border-collapse: collapse; margin: 0 0 6px; }
+        td { border: none !important; padding: 0 !important; text-align: center; width: 33%; vertical-align: middle; font-weight: 600; }
+        td b { font-family: "Bricolage Grotesque", Inter, sans-serif; font-size: 30px; }
+        small { opacity: 0.7; font-weight: 400; }
+
+- type: markdown
+  content: >-
+    {% from 'sports.jinja' import remote_viewers_panel %}{{ remote_viewers_panel() }}
+  visibility:
+    - condition: state
+      entity: sensor.tv_remote_viewers
+      state_not: none
+    - condition: state
+      entity: sensor.tv_remote_viewers
+      state_not: unknown
+  grid_options:
+    columns: full
+    rows: auto
+  card_mod:
+    style:
+      .: |
+        ha-card { padding: 4px 16px; font-size: 15px; }
+      ha-markdown $: |
+        small { opacity: 0.7; }

@@ -123,6 +123,9 @@ If the entity ID itself has to change (for example, a replaced device came back 
 - `input_text.basement_theme_search`: Library search box; changing it refreshes the pills (a basement.py trigger).
 - `input_text.basement_theme_name`: Name box in the theme editor (`packages/basement_lighting.yaml`).
 - `sensor.tuner0` / `sensor.tuner1`: Per-tuner HDHomeRun state, feeding `sensor.hdhomerun_tuner_allocation`.
+- `sensor.now_watching`: Program on the HDHomeRun tuner in use, from xTeVe's guide (`pyscript/now_watching.py`); `off` with both tuners idle. Attributes: channel, description, start, end, viewer (IP the tuner streams to), game.
+- `sensor.now_watching_game`: Team Tracker sensor of the Philly game on a tuner (guide text names both teams), or `none`. Shows the Home game-stats card.
+- `sensor.tv_remote_viewers`: Who is watching through xTeVe (names from the gitignored `pyscript/private/tv_viewers.yaml`, by Tailscale address), or `none`. Attribute `viewers`: name, channel, program, since. Shows the Home viewers card.
 - `sensor.hdhomerun_tuner_allocation`: Real-time ATSC tuner state (`0/2 active (idle)`, `1/2 active`, `2/2 saturated`).
 - `binary_sensor.hdhomerun_contention_risk`: High when both physical ATSC tuners are saturated while theater is not currently in sports mode.
 - `input_boolean.xteve_tuner_reservation`: Master policy switch enforcing 1-tuner reservation buffer for the basement theater.

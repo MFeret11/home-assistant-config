@@ -18,6 +18,11 @@ if not os.path.exists(TESTS_DIR):
 
 TEST_SUITES = [
     {
+        "name": "Now Watching (guide, game match, xTeVe viewers)",
+        "file": "test_now_watching.py",
+        "desc": "Guide parsing, Philly game matching and xTeVe viewer detection from sample data"
+    },
+    {
         "name": "State Machine, Safety Locks & Story Suite",
         "file": "test_theater_basement.py",
         "desc": "Unit tests, the 3x3 mode/state matrix, theater blackout, and a 5-hour evening story"

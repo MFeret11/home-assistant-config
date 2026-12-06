@@ -1,0 +1,8 @@
+# Copy to pyscript/private/tv_viewers.yaml (gitignored) and fill in.
+# Whose devices watch TV through xTeVe: a name, then that person's
+# Tailscale addresses (`tailscale status`). Read by pyscript/now_watching.py
+# once at load; save pyscript/now_watching.py again to pick up changes.
+Dad:
+  - 100.64.0.1
+Brother:
+  - 100.64.0.2

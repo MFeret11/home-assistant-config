@@ -56,3 +56,7 @@ themes/house_glass.yaml
 # Basement themes saved/edited on the dashboard (pyscript/basement.py THEMES_FILE)
 basement_themes.json
 basement_themes.json.tmp
+
+# Who owns each Tailscale address that watches TV through xTeVe (pyscript/now_watching.py)
+pyscript/private/*
+!pyscript/private/*.example

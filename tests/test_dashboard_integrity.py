@@ -83,6 +83,7 @@ REGISTERED_ENTITIES = {
     # HDHomeRun & xTeVe Tuner Architecture
     "sensor.hdhomerun_tuner_allocation", "binary_sensor.hdhomerun_contention_risk",
     "input_boolean.xteve_tuner_reservation", "sensor.tuner0", "sensor.tuner1",
+    "sensor.now_watching", "sensor.now_watching_game", "sensor.tv_remote_viewers",
     "sensor.tuner0_target_ip", "sensor.tuner0_signal_quality", "sensor.tuner0_network_rate",
     "sensor.tuner1_target_ip", "sensor.tuner1_signal_quality", "sensor.tuner1_network_rate",
 
