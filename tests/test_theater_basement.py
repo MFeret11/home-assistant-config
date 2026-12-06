@@ -3811,6 +3811,29 @@ def test_batocera_shutdown_failure_is_reported():
     print("  ✓ [Interlocks] test_batocera_shutdown_failure_is_reported PASSED")
 
 
+def test_stairs_still_turn_off_when_adaptive_lighting_fails():
+    """Adaptive Lighting reloading (or erroring) must not skip the timer that turns the
+    path-light stairs back off."""
+    original = builtins.adaptive_lighting
+    builtins.adaptive_lighting = _FailingDomain("adaptive_lighting")
+    try:
+        for trigger in ("door", "motion"):
+            setup_clean_environment()
+            state.set("binary_sensor.bottom_stairs", "off")
+            state.set("binary_sensor.basement_stairs_door_sensor", "off")
+            spy.clear()
+            if trigger == "door":
+                basement.stair_door_opened(old_value="off")
+            else:
+                basement.motion_at_foot_of_stairs(old_value="off")
+                state.set("binary_sensor.bottom_stairs", "off")
+            assert spy.was_called("light", "turn_off", "light.stairlights"), \
+                f"FAIL: Stairs left on after a failed Adaptive Lighting call ({trigger})!"
+    finally:
+        builtins.adaptive_lighting = original
+    print("  ✓ [Stairs] test_stairs_still_turn_off_when_adaptive_lighting_fails PASSED")
+
+
 def _boot_time_iso(seconds_ago):
     from datetime import datetime, timedelta, timezone
     return (datetime.now(timezone.utc) - timedelta(seconds=seconds_ago)).isoformat()
@@ -5148,6 +5171,7 @@ if __name__ == "__main__":
         test_power_sweep_second_pass_rechecks_vacancy,
         test_watchdog_alert_falls_back_when_ntfy_fails,
         test_batocera_shutdown_failure_is_reported,
+        test_stairs_still_turn_off_when_adaptive_lighting_fails,
         test_host_uptime_comes_from_system_monitor,
         test_reload_with_people_downstairs_never_sweeps,
         test_fresh_boot_still_sweeps,

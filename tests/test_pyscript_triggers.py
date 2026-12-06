@@ -99,6 +99,32 @@ def documented_entities():
     return set(re.findall(r"`([a-z_]+\.[a-z0-9_]+)`", text))
 
 
+def evaluate_trigger(expr, states):
+    """Evaluate a @state_trigger expression against {entity_id: state}, the way pyscript
+    does: each entity ID stands for its state string."""
+    code = ENTITY_RE.sub(lambda m: repr(states[m.group(0)]), expr)
+    return eval(code, {"float": float})
+
+
+def check_vacancy_rearms_on_lights(failures):
+    """basement_mmwave_vacancy holds its trigger 15 min. pyscript only starts that hold
+    when a watched entity changes, so lights coming on in an empty basement (dashboard tap
+    upstairs, bulbs reset by a power flicker) must change the expression from False to
+    True, or those lights stay on until 4 AM (2026-12-06)."""
+    exprs = [args[0] for module, func, kind, args in registrations
+             if module == "basement" and func == "basement_mmwave_vacancy" and kind == "state_trigger"]
+    if not exprs:
+        failures.append("basement.py basement_mmwave_vacancy(): trigger not found")
+        return
+    quiet = {"binary_sensor.theater_mmwave_sensor": "off", "binary_sensor.mmwave_sensor_bar": "unavailable",
+             "binary_sensor.bottom_stairs": "off"}
+    before = evaluate_trigger(exprs[0], {**quiet, "binary_sensor.basement_lights_active": "off"})
+    after = evaluate_trigger(exprs[0], {**quiet, "binary_sensor.basement_lights_active": "on"})
+    if before or not after:
+        failures.append("basement.py basement_mmwave_vacancy(): lights coming on in an empty basement "
+                        "doesn't start the vacancy hold")
+
+
 def main():
     install_fakes()
     for d in (PYSCRIPT_DIR, os.path.join(PYSCRIPT_DIR, "modules"), os.path.join(PYSCRIPT_DIR, "apps")):
@@ -129,6 +155,8 @@ def main():
                 watched.add(entity)
                 if entity not in known:
                     failures.append(f"{module}.py {func}(): watches {entity}, which isn't in docs/entities.md")
+
+    check_vacancy_rearms_on_lights(failures)
 
     if failures:
         print("FAIL: pyscript triggers")

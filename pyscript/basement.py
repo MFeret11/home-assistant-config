@@ -575,7 +575,8 @@ def stair_door_opened(old_value=None):
         task.create(_trigger_stealth_red_stairs)
     elif mode == MODE_DAILY:
         _turn_on_circadian_direct(STAIRLIGHTS, transition=1)
-        adaptive_lighting.apply(
+        safe_service(
+            adaptive_lighting.apply,
             entity_id=ADAPTIVE_SWITCH,
             lights=[STAIRLIGHTS],
             turn_on_lights=True,
@@ -650,7 +651,8 @@ def motion_at_foot_of_stairs(old_value=None):
     if stair_state == "on":
         _turn_on_circadian_direct(THEATER_DIMMER, transition=1)
         _turn_on_circadian_direct(MASTER_ZIGBEE_GROUP, transition=2)
-        adaptive_lighting.apply(
+        safe_service(
+            adaptive_lighting.apply,
             entity_id=ADAPTIVE_SWITCH,
             lights=[THEATER_DIMMER, MASTER_ZIGBEE_GROUP],
             turn_on_lights=True,
@@ -662,7 +664,8 @@ def motion_at_foot_of_stairs(old_value=None):
 
     elif stair_state == "off":
         _turn_on_circadian_direct(STAIRLIGHTS, transition=1)
-        adaptive_lighting.apply(
+        safe_service(
+            adaptive_lighting.apply,
             entity_id=ADAPTIVE_SWITCH,
             lights=[STAIRLIGHTS],
             turn_on_lights=True,
@@ -812,9 +815,14 @@ def basement_door_open_vacancy_guard():
         _room_lights_off(4)
 
 
-# != 'on' so an unavailable sensor doesn't block vacancy forever.
+# != 'on' so an unavailable sensor doesn't block vacancy forever. The lights sensor is
+# part of the trigger so lights coming on in an empty basement (a dashboard tap from
+# upstairs, a power flicker resetting the bulbs) start the 15 minutes too. Without
+# it the trigger only re-armed when a motion or mmWave sensor changed, and those
+# lights stayed on until 4 AM.
 @state_trigger(
-    f"{MMWAVE_PRESENCE} != 'on' and {MMWAVE_BAR} != 'on' and {BOTTOM_STAIRS_MOTION} != 'on'",
+    f"{MMWAVE_PRESENCE} != 'on' and {MMWAVE_BAR} != 'on' and {BOTTOM_STAIRS_MOTION} != 'on'"
+    f" and {LIGHTS_ACTIVE_SENSOR} == 'on'",
     state_hold=MMWAVE_VACANCY_S,
 )
 def basement_mmwave_vacancy():
