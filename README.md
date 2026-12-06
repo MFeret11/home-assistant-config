@@ -29,7 +29,8 @@ Some of this automation can damage hardware if it gets the order wrong, so these
 ```mermaid
 flowchart LR
     UI["Dashboards<br/>(Lovelace YAML)"] --> SVC["pyscript services<br/>play_movie / play_game / play_sports ..."]
-    SVC --> AV["theater.py<br/>receiver input + DSP, app launch, artwork"]
+    SVC --> AV["theater.py<br/>receiver input + DSP, app launch"]
+    AV --> ART["theater_posters.py<br/>poster + box art"]
     AV --> MODE["sensor.theater_mode<br/>(resolver)"]
     AV -- "pyscript services" --> IL["interlocks.py<br/>projector guard, Batocera power-off"]
     MODE --> LIGHT["basement.py<br/>lighting state machine"]
@@ -67,4 +68,4 @@ There are seven suites with about 140 test cases, and they need only the Python 
 
 ## License
 
-[MIT](LICENSE). The blueprints in `blueprints/` keep their original authors' licenses.
+[MIT](LICENSE).

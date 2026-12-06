@@ -117,12 +117,16 @@
   {%- endfor %}
   {%- set leaders = state_attr(game_entity, 'leaders') or [] %}
   {%- if leaders %}
+    {#- One small table per team, stacked, so each player line gets the full
+        width on a phone: label, name, stat line. -#}
+    {%- for abbr, name_key, line_key in [(us, 'us', 'us_line'), (them, 'them', 'them_line')] %}
 <table>
-<tr><td></td><td><small>{{ us }}</small></td><td><small>{{ them }}</small></td></tr>
-    {%- for row in leaders %}
-<tr><td><small>{{ row.label }}</small></td><td>{{ row.us }}<br><small>{{ row.us_line }}</small></td><td>{{ row.them }}<br><small>{{ row.them_line }}</small></td></tr>
-    {%- endfor %}
+<tr><th colspan="3">{{ abbr }} leaders</th></tr>
+      {%- for row in leaders if row[name_key] %}
+<tr><td>{{ row.label }}</td><td>{{ row[name_key] }}</td><td>{{ row[line_key] }}</td></tr>
+      {%- endfor %}
 </table>
+    {%- endfor %}
   {%- endif %}
 {%- endif %}
 {%- endmacro -%}

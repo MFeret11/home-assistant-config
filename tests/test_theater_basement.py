@@ -196,6 +196,7 @@ with open(os.path.join(os.path.dirname(__file__), "..", "packages", "sports.yaml
 # Import target engines after builtins are registered
 import theater
 import theater_art
+import theater_posters
 import basement
 import team_lights
 import onn_playback
@@ -960,13 +961,13 @@ def test_batocera_game_boxart_resolution_populates_dedicated_sensor():
     theater.update_game_poster()
 
     boxart = state.get("sensor.theater_current_boxart")
-    assert boxart and boxart.startswith("http"), "FAIL: Boxart sensor did not receive valid image URL!"
+    assert boxart and boxart.startswith(("http", "/local/")), "FAIL: Boxart sensor did not receive valid image URL!"
 
     attrs = state._attrs.get("sensor.theater_current_boxart", {})
     assert "Super Mario World" in attrs.get("title", ""), \
         f"FAIL: Title not sanitized correctly, got '{attrs.get('title')}'!"
     assert attrs.get("system") == "SNES", f"FAIL: System not uppercase SNES, got '{attrs.get('system')}'!"
-    assert attrs.get("backdrop_url") and attrs.get("backdrop_url").startswith("http"), \
+    assert attrs.get("backdrop_url") and attrs.get("backdrop_url").startswith(("http", "/local/")), \
         "FAIL: Backdrop URL not set on boxart sensor!"
     assert attrs.get("media_type") == "game", "FAIL: media_type not 'game'!"
 
@@ -1393,7 +1394,7 @@ def test_stale_spotify_title_ignored_in_movie_mode():
     cast["media_title"] = "Hands Clean"
     cast["media_artist"] = "Alanis Morissette"
 
-    info = theater.get_active_media_info()
+    info = theater_posters.get_active_media_info()
     assert info["title"] is None, f"FAIL: stale Spotify title used: {info['title']!r}"
     assert info["artist"] is None, f"FAIL: stale Spotify artist used: {info['artist']!r}"
 
@@ -2112,6 +2113,17 @@ def test_baseball_home_run_gets_big_celebration():
     assert team_lights._celebration("football", 3) == "small"
     assert team_lights._celebration("basketball", 2) is None
     print("  ✓ [TeamLights] test_baseball_home_run_gets_big_celebration PASSED")
+
+
+def test_fallback_art_files_exist():
+    """Every fallback picture theater_posters.py names under FALLBACK_ART_DIR is in www/."""
+    www = os.path.join(os.path.dirname(__file__), "..", "www", "theater", "fallback")
+    with open(os.path.join(pyscript_dir, "modules", "theater_posters.py")) as f:
+        names = set(re.findall(r"\{FALLBACK_ART_DIR\}/([\w.]+)", f.read()))
+    assert names, "FAIL: no fallback art found in theater_posters.py"
+    missing = sorted(n for n in names if not os.path.exists(os.path.join(www, n)))
+    assert not missing, f"FAIL: fallback art missing from www/theater/fallback: {missing}"
+    print("  ✓ [Theater] test_fallback_art_files_exist PASSED")
 
 
 def test_espn_colors_pick_vivid_and_skip_placeholders():
@@ -4922,7 +4934,7 @@ def test_pc_desktop_does_not_force_game_mode_over_bluetooth():
 
 
 def test_prime_video_brand_art_is_not_netflix():
-    assert theater.APP_BRAND_ART["prime_video"]["poster"] != theater.APP_BRAND_ART["netflix"]["poster"], \
+    assert theater_posters.APP_BRAND_ART["prime_video"]["poster"] != theater_posters.APP_BRAND_ART["netflix"]["poster"], \
         "FAIL: Prime Video fallback shows the Netflix image!"
     print("  ✓ [Art] test_prime_video_brand_art_is_not_netflix PASSED")
 
@@ -5101,6 +5113,7 @@ if __name__ == "__main__":
         test_eagles_final_hands_room_to_live_flyers,
         test_baseball_home_run_gets_big_celebration,
         test_espn_colors_pick_vivid_and_skip_placeholders,
+        test_fallback_art_files_exist,
         test_theater_sports_paints_featured_team,
         test_config_contract_four_teams_share_tv_gate,
         test_kelly_green_override_beats_espn_color,

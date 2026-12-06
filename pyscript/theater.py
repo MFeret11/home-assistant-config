@@ -2,11 +2,9 @@
 # THEATER: modes, receiver and sound, posters, sessions, live TV tuners
 # ==============================================================================
 # Sections, in order (search for the capitalised heading):
-#   ENTITY IDS, APP LISTS AND FALLBACK ART
-#   SMALL HELPERS        safe state reads and service calls, Onn apps, projector state
-#   POSTER AND BOX ART SENSORS, WHAT'S PLAYING
-#   SPORTS SCOREBOARD AND THE MOVIE/MUSIC POSTER
-#   GAMING PC WINDOW AND THE GAME POSTER
+#   ENTITY IDS
+#   SMALL HELPERS        sound modes, Spotify, Onn apps, projector state
+#   POSTERS              the triggers that redraw them
 #   DASHBOARD MODE PICKER, AND POSTERS AT STARTUP
 #   WORKING OUT THE THEATER MODE; RECEIVER AND ONN POWER BUTTONS
 #   SOUND MODES, VOLUME AND THE ANNOUNCER LEVEL
@@ -16,27 +14,24 @@
 #   SPORTS, CURTAIN CALL AND MANUAL SERVICES
 #   MOVIE SEARCH (Stremio deep link)
 #
-# The online art lookups (movie and TV posters, game box art, their cache and the
-# outage backoff) are in pyscript/modules/theater_art.py. This file decides which
-# poster to show; that one fetches the pictures.
+# Modules this file uses (in pyscript/modules/):
+#   theater_common.py    app lists and the safe_* state helpers
+#   theater_posters.py   which poster and box art to show, and the fallback art
+#   theater_art.py       the online poster and box art lookups, their cache and
+#                        the outage backoff
 #
 # Background and rules: AGENTS.md and docs/theater-audio.md.
 # ==============================================================================
-import re
 import time
 import urllib.parse
 
 BOOT_TIMESTAMP = time.time()
 
-from pc_window import parse_pc_active_window  # pyscript/modules/pc_window.py: is the PC in a game?
-from theater_art import (  # pyscript/modules/theater_art.py: online poster and box art lookups
+from theater_art import (  # pyscript/modules/theater_art.py: the art cache and outage backoff, for the status service and Stremio search
     _ART_CACHE,
     _CIRCUIT_STATE,
-    _fetch_game_art_from_secrets,
     _fetch_json,
-    _fetch_movie_or_tv_art,
     _is_circuit_open,
-    get_search_candidates,
 )
 
 try:
@@ -46,7 +41,8 @@ except NameError:
         return func
 
 # ------------------------------------------------------------------------------
-# ENTITY IDS, APP LISTS AND FALLBACK ART
+# ENTITY IDS (the app lists are in modules/theater_common.py, the fallback art
+# in modules/theater_posters.py)
 # ------------------------------------------------------------------------------
 from shared_entities import (  # pyscript/modules/shared_entities.py
     RECEIVER,
@@ -73,260 +69,57 @@ from shared_entities import (  # pyscript/modules/shared_entities.py
     FEATURED_TEAM,
     MMWAVE_PRESENCE,
 )
-
-ONN_PRO_2 = "media_player.onn_pro_2"
-
-BATOCERA_SYSTEM = "sensor.batocera_system"
-BATOCERA_GAME = "sensor.batocera_current_game"
-
-# ASUS ROG Gaming PC (HASS.Agent & Moonlight)
-PC_SWITCH = "switch.gaming_pc"
-PC_ONLINE = "binary_sensor.gaming_pc_online"
-PC_GPU_TEMP = "sensor.desktop_rspn8nu_gputemperature"
-
-THEATER_SELECT = "input_select.basement_theater_mode"
-THEATER_POSTER = "sensor.theater_current_poster"
-
-ANNOUNCER_VOLUME = "input_number.theater_announcer_volume"
-ANNOUNCER_PRESET = "input_select.theater_announcer_preset"
-
-# Onn apps, by Android package name
-STREMIO_APP = "com.stremio.one"
-NETFLIX_APP = "com.netflix.ninja"
-YOUTUBE_TV_APP = "com.google.android.youtube.tv"
-YOUTUBE_APPS = {YOUTUBE_TV_APP, "com.google.android.youtube"}
-SPOTIFY_TV_APP = "com.spotify.tv.android"
-HDHOMERUN_APP = "com.silicondust.view"
-MOONLIGHT_APP = "com.limelight"
-PRIME_VIDEO_PACKAGE = "com.amazon.amazonvideo.livingroom"
-
-PRIME_VIDEO_APPS = {
-    "com.amazon.amazonvideo.livingroom",
-    "com.amazon.avod.thirdpartyclient",
-    "com.amazon.aiv.eu",
-    "com.amazon.primevideo.tv",
-    "com.amazon.video",
-}
-
-# Which theater mode an app on the Onn means (see update_theater_mode)
-MOVIE_APPS = {
-    STREMIO_APP,
-    *YOUTUBE_APPS,
+from theater_common import (  # pyscript/modules/theater_common.py: app lists, safe state helpers
+    ANNOUNCER_BAR,
+    ANNOUNCER_BAR_APPS,
+    ANNOUNCER_PRESET,
+    ANNOUNCER_VOLUME,
+    APP_AUDIO_MODES,
+    BATOCERA_GAME,
+    BATOCERA_SYSTEM,
+    GAME_APPS,
+    get_active_app_id,
+    HDHOMERUN_APP,
+    _is_launcher,
+    MOONLIGHT_APP,
+    MOVIE_APPS,
+    MUSIC_APPS,
     NETFLIX_APP,
-    *PRIME_VIDEO_APPS,
-}
-
-MUSIC_APPS = {
+    ONN_PRO_2,
+    PC_GPU_TEMP,
+    PC_ONLINE,
+    PC_SWITCH,
+    PRIME_VIDEO_PACKAGE,
+    RETRO_2CH_SYSTEMS,
+    safe_float,
+    safe_service,
+    safe_state_get,
+    safe_state_getattr,
+    SPORTS_APPS,
     SPOTIFY_TV_APP,
-    "com.spotify.music",
-}
+    STREMIO_APP,
+    THEATER_POSTER,
+    THEATER_SELECT,
+    YOUTUBE_TV_APP,
+)
+from theater_posters import (  # pyscript/modules/theater_posters.py: which poster to show
+    EAGLES_SENSOR,
+    is_pc_game_playing,
+    MOVIE_FALLBACK_BACKDROP,
+    MOVIE_FALLBACK_POSTER,
+    reset_boxart_idle,
+    reset_poster_idle,
+    _set_sports_poster,
+    set_theater_poster,
+    update_game_poster,
+    update_theater_media_art,
+)
 
-SPORTS_APPS = {
-    HDHOMERUN_APP,              # HDHomeRun
-    "com.armata.televizio",     # Televizio
-    "ar.tvplayer.tv",           # TiviMate
-    "com.espn.score_center",    # ESPN
-    "com.foxsports.videogo",    # Fox Sports
-    "com.cbs.app",              # Paramount+ / CBS Sports
-}
-
-# Apps that get the booth announcer bar (center-channel trim). Prime carries TNF.
-ANNOUNCER_BAR_APPS = SPORTS_APPS | PRIME_VIDEO_APPS
-ANNOUNCER_BAR = "binary_sensor.theater_announcer_bar"
-
-GAME_APPS = {
-    MOONLIGHT_APP,              # Moonlight Game Streaming
-    "com.limelight.android",    # Moonlight Variant
-    "com.valvesoftware.steamlink", # Steam Link
-}
-
-RETRO_2CH_SYSTEMS = {
-    "nes", "snes", "gb", "gba", "gbc", "genesis", "megadrive",
-    "mastersystem", "gamegear", "atari2600", "atari7800", "pce",
-}
-
-# Receiver sound program per app (route_app_audio_mode). Sports apps get the sports
-# program instead, and an app missing here gets Standard.
-APP_AUDIO_MODES = {
-    "com.google.android.youtube.tv": "Surround Decoder",
-    "com.google.android.youtube": "Surround Decoder",
-    "com.stremio.one": "Standard",
-    "com.netflix.ninja": "Standard",
-    "com.amazon.amazonvideo.livingroom": "Standard",
-    "com.amazon.avod.thirdpartyclient": "Standard",
-    "com.amazon.aiv.eu": "Standard",
-    "com.amazon.primevideo.tv": "Standard",
-    "com.amazon.video": "Standard",
-    "com.spotify.tv.android": "7ch Stereo",
-    "com.spotify.music": "7ch Stereo",
-    "com.limelight": "Surround Decoder",
-    "com.limelight.android": "Surround Decoder",
-    "com.valvesoftware.steamlink": "Surround Decoder",
-}
-
-# Fallback art used when no lookup succeeds
-MOVIE_FALLBACK_POSTER = "https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=800&q=80"
-MOVIE_FALLBACK_BACKDROP = "https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?w=1200&q=80"
-MUSIC_FALLBACK_ART = "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=800&q=80"
-SPORTS_BACKDROP = "https://images.unsplash.com/photo-1508098682722-e99c43a406b2?w=1200&q=80"
-EAGLES_LOGO_FALLBACK = "https://a.espncdn.com/i/teamlogos/nfl/500/phi.png"
-
-APP_BRAND_ART = {
-    "prime_video": {
-        "title": "Prime Video",
-        "subtitle": "▶ Streaming on Prime Video",
-        # Own card: it used to share the Netflix photo (a TV showing the Netflix logo)
-        "poster": "https://placehold.co/800x1200/00a8e1/ffffff/png?text=PRIME+VIDEO",
-        "backdrop": "https://placehold.co/1200x800/00a8e1/ffffff/png?text=PRIME+VIDEO",
-        "badge_icon": "mdi:video",
-        "badge_color": "teal",
-    },
-    "netflix": {
-        "title": "Netflix",
-        "subtitle": "▶ Streaming on Netflix",
-        "poster": "https://images.unsplash.com/photo-1574375927938-d5a98e8ffe85?w=800&q=80",
-        "backdrop": MOVIE_FALLBACK_BACKDROP,
-        "badge_icon": "mdi:netflix",
-        "badge_color": "red",
-    },
-    "stremio": {
-        "title": "Stremio",
-        "subtitle": "▶ Streaming on Stremio",
-        "poster": MOVIE_FALLBACK_POSTER,
-        "backdrop": MOVIE_FALLBACK_BACKDROP,
-        "badge_icon": "mdi:movie-open",
-        "badge_color": "blue",
-    },
-    "youtube": {
-        "title": "YouTube",
-        "subtitle": "▶ Streaming on YouTube",
-        "poster": "https://images.unsplash.com/photo-1611162617213-7d7a39e9b1d7?w=800&q=80",
-        "backdrop": "https://images.unsplash.com/photo-1611162617213-7d7a39e9b1d7?w=1200&q=80",
-        "badge_icon": "mdi:youtube",
-        "badge_color": "red",
-    },
-}
-
-# Poster label and badge for each video app: (label, badge icon, badge color).
-# _stream_app() says which key an app id belongs to.
-STREAM_APP_BADGES = {
-    "prime_video": ("Prime Video", "mdi:video", "teal"),
-    "netflix": ("Netflix", "mdi:netflix", "red"),
-    "stremio": ("Stremio", "mdi:movie-open", "blue"),
-    "theatrical_stream": ("Theatrical Stream", "mdi:movie-open", "blue"),
-}
-
-IDLE_BOXART = {
-    "value": "https://images.unsplash.com/photo-1550745165-9bc0b252726f?w=800&q=80",
-    "backdrop": "https://images.unsplash.com/photo-1550745165-9bc0b252726f?w=1200&q=80",
-}
-
-_GENESIS_ART = {
-    "poster": "https://images.unsplash.com/photo-1551103782-8ab07afd45c1?w=800&q=80",
-    "backdrop": "https://images.unsplash.com/photo-1551103782-8ab07afd45c1?w=1200&q=80",
-}
-_ARCADE_ART = {
-    "poster": "https://images.unsplash.com/photo-1511512578047-dfb367046420?w=800&q=80",
-    "backdrop": "https://images.unsplash.com/photo-1511512578047-dfb367046420?w=1200&q=80",
-}
-
-SYSTEM_ART_MAP = {
-    "snes": {
-        "poster": "https://images.unsplash.com/photo-1550745165-9bc0b252726f?w=800&q=80",
-        "backdrop": "https://images.unsplash.com/photo-1550745165-9bc0b252726f?w=1200&q=80",
-    },
-    "nes": {
-        "poster": "https://images.unsplash.com/photo-1563089145-599997674d42?w=800&q=80",
-        "backdrop": "https://images.unsplash.com/photo-1563089145-599997674d42?w=1200&q=80",
-    },
-    "n64": {
-        "poster": "https://images.unsplash.com/photo-1607604276583-eef5d076aa5f?w=800&q=80",
-        "backdrop": "https://images.unsplash.com/photo-1607604276583-eef5d076aa5f?w=1200&q=80",
-    },
-    "psx": {
-        "poster": "https://images.unsplash.com/photo-1526509867162-5b0c0d1b4b33?w=800&q=80",
-        "backdrop": "https://images.unsplash.com/photo-1526509867162-5b0c0d1b4b33?w=1200&q=80",
-    },
-    "ps2": {
-        "poster": "https://images.unsplash.com/photo-1592478411213-6153e4ebc07d?w=800&q=80",
-        "backdrop": "https://images.unsplash.com/photo-1592478411213-6153e4ebc07d?w=1200&q=80",
-    },
-    "dreamcast": {
-        "poster": "https://placehold.co/800x1200/ff6600/ffffff/png?text=DREAMCAST",
-        "backdrop": "https://placehold.co/1200x800/ff6600/ffffff/png?text=DREAMCAST",
-    },
-    "pc": {
-        "poster": "https://images.unsplash.com/photo-1587202372775-e229f172b9d7?w=800&q=80",
-        "backdrop": "https://images.unsplash.com/photo-1550745165-9bc0b252726f?w=1200&q=80",
-    },
-    "windows": {
-        "poster": "https://images.unsplash.com/photo-1587202372775-e229f172b9d7?w=800&q=80",
-        "backdrop": "https://images.unsplash.com/photo-1550745165-9bc0b252726f?w=1200&q=80",
-    },
-    "steam": {
-        "poster": "https://images.unsplash.com/photo-1612287271448-c923296245f7?w=800&q=80",
-        "backdrop": "https://images.unsplash.com/photo-1542751371-adc38448a05e?w=1200&q=80",
-    },
-    "moonlight": {
-        "poster": "https://images.unsplash.com/photo-1538481199705-c710c4e965fc?w=800&q=80",
-        "backdrop": "https://images.unsplash.com/photo-1511512578047-dfb367046420?w=1200&q=80",
-    },
-    "genesis": _GENESIS_ART,
-    "megadrive": _GENESIS_ART,
-    "arcade": _ARCADE_ART,
-    "mame": _ARCADE_ART,
-    "neogeo": _ARCADE_ART,
-    "gba": {
-        "poster": "https://images.unsplash.com/photo-1531525645387-7f14be1bdbbd?w=800&q=80",
-        "backdrop": "https://images.unsplash.com/photo-1531525645387-7f14be1bdbbd?w=1200&q=80",
-    },
-    "default": {
-        "poster": "https://images.unsplash.com/photo-1550745165-9bc0b252726f?w=800&q=80",
-        "backdrop": "https://images.unsplash.com/photo-1550745165-9bc0b252726f?w=1200&q=80",
-    },
-}
 
 # ------------------------------------------------------------------------------
-# SMALL HELPERS: safe state reads and service calls, Onn apps, projector state
-# The safe_* helpers return a default or log a warning instead of raising,
-# so one offline device can't stop a whole sequence.
+# SMALL HELPERS: sound modes, Spotify, Onn apps, projector state
+# (the safe_* state reads and service calls are in modules/theater_common.py)
 # ------------------------------------------------------------------------------
-def safe_state_get(entity_id, default=None):
-    """An entity's state, or default if it's missing or the read fails."""
-    try:
-        val = state.get(entity_id)
-        return val if val is not None else default
-    except Exception:
-        return default
-
-
-def safe_state_getattr(entity_id, attr, default=None):
-    """One attribute of an entity, or default if it's missing or the read fails."""
-    try:
-        attrs = state.getattr(entity_id) or {}
-        return attrs.get(attr, default)
-    except Exception:
-        return default
-
-
-def safe_service(service_func, **kwargs):
-    """Call a service, logging a warning instead of raising if it fails (for example, an
-    offline device)."""
-    try:
-        service_func(**kwargs)
-    except Exception as e:
-        name = getattr(service_func, "__name__", str(service_func))
-        log.warning(f"[Theater] safe_service failed: {name} {kwargs}: {e}")
-
-
-def safe_float(value, default=0.0):
-    """value as a float, or default if it isn't a number."""
-    try:
-        return float(value) if value is not None else default
-    except (ValueError, TypeError):
-        return default
-
-
 SOUND_MODE_FALLBACKS = {
     "Surround Decoder": ["Action Game", "Standard"],
     "Action Game": ["Roleplaying Game", "Surround Decoder", "Standard"],
@@ -353,33 +146,6 @@ def pause_spotify_if_playing():
     feats = int(safe_float(safe_state_getattr(SPOTIFY_PLAYER, "supported_features"), 0))
     if st in ["playing", "on"] and (feats & 1):  # 1 = PAUSE
         safe_service(media_player.media_pause, entity_id=SPOTIFY_PLAYER)
-
-
-def normalize_app_id(app_id):
-    """Drop an activity suffix: 'com.app/.MainActivity' becomes 'com.app'."""
-    if app_id and "/" in app_id:
-        return app_id.split("/")[0]
-    return app_id
-
-
-LAUNCHER_APPS = {"com.google.android.apps.tv.launcherx", "com.google.android.tvlauncher"}
-
-
-def _is_launcher(app_id):
-    """True for the Google TV home screen, or when no app is reported."""
-    return not app_id or app_id in LAUNCHER_APPS
-
-
-def get_active_app_id():
-    """Single source of truth for the foreground app (Android TV Remote entities)."""
-    app_id = (
-        safe_state_getattr(ONN_PRO, "app_id")
-        or safe_state_getattr(ONN_PRO, "app_name")
-        or safe_state_getattr(ONN_REMOTE, "current_activity")
-    )
-    if app_id:
-        return normalize_app_id(app_id)
-    return None
 
 
 def launch_onn_app(package_name):
@@ -438,160 +204,10 @@ def is_projector_cold() -> bool:
 
 
 # ------------------------------------------------------------------------------
-# POSTER AND BOX ART SENSORS, WHAT'S PLAYING
-# sensor.theater_current_poster and sensor.theater_current_boxart are written
-# here with state.set and read by the dashboard's Now Playing cards.
+# POSTERS: when to redraw them
+# The poster and box art code is in modules/theater_posters.py; these
+# triggers redraw it when what's playing changes.
 # ------------------------------------------------------------------------------
-def set_theater_poster(value, title, subtitle, backdrop_url="", media_type="movie",
-                       source="unknown", badge_icon="mdi:movie-open", badge_color="blue",
-                       raw_title="", **extra_attrs):
-    """Write sensor.theater_current_poster, which the Now Playing card shows. Extra
-    keyword arguments become extra attributes (the sports scoreboard uses these)."""
-    attrs = {
-        "friendly_name": "Theater Poster",
-        "title": title,
-        "subtitle": subtitle,
-        "raw_title": raw_title,
-        "backdrop_url": backdrop_url,
-        "media_type": media_type,
-        "source": source,
-        "badge_icon": badge_icon,
-        "badge_color": badge_color,
-    }
-    attrs.update(extra_attrs)
-    state.set(THEATER_POSTER, value=value, new_attributes=attrs)
-
-
-def reset_boxart_idle(source="idle", boxart_state="idle"):
-    """Put the game box art sensor back to the idle EmulationStation picture."""
-    state.set(
-        THEATER_BOXART,
-        value=IDLE_BOXART["value"],
-        new_attributes={
-            "friendly_name": "Theater Box Art",
-            "title": "EmulationStation",
-            "raw_title": "",
-            "system": "ARCADE",
-            "backdrop_url": IDLE_BOXART["backdrop"],
-            "media_type": "game",
-            "source": source,
-            "state": boxart_state,
-        },
-    )
-
-
-def reset_poster_idle(source="idle"):
-    """Clear the theater poster (nothing playing)."""
-    state.set(
-        THEATER_POSTER,
-        value="none",
-        new_attributes={
-            "friendly_name": "Theater Poster",
-            "title": "",
-            "raw_title": "",
-            "backdrop_url": "",
-            "media_type": "none",
-            "source": source,
-        },
-    )
-
-
-def _stream_app(app_id):
-    """Which video app is on screen, as a key of STREAM_APP_BADGES. No app id counts as Stremio."""
-    if app_id in PRIME_VIDEO_APPS:
-        return "prime_video"
-    if app_id == NETFLIX_APP:
-        return "netflix"
-    if app_id == STREMIO_APP or not app_id:
-        return "stremio"
-    return "theatrical_stream"
-
-
-def _stream_status_label(play_state, app_label):
-    """Poster subtitle such as '▶ Streaming on Netflix', '⏸ Paused on Netflix' or
-    'Netflix Idle'."""
-    if play_state in ["playing", "on"]:
-        return f"▶ Streaming on {app_label}"
-    elif play_state == "paused":
-        return f"⏸ Paused on {app_label}"
-    return f"{app_label} Idle"
-
-
-def _is_stale_music_session(mp):
-    """True when a player's media info belongs to Spotify/music, not the video on screen."""
-    app = str(safe_state_getattr(mp, "app_name") or "").lower()
-    if "spotify" in app:
-        return True
-    if str(safe_state_getattr(mp, "media_content_type") or "").lower() == "music":
-        return True
-    title = safe_state_getattr(mp, "media_title")
-    spotify_title = safe_state_getattr(SPOTIFY_PLAYER, "media_title")
-    return bool(title and spotify_title and str(title).strip() == str(spotify_title).strip())
-
-
-def get_active_media_info():
-    """What the Onn is showing: {title, artist, app_id, play_state}. Generic titles such
-    as 'Netflix' come back as None, and a Spotify session left open in the background
-    is ignored while another app is on screen."""
-    title = None
-    artist = None
-    play_state = None
-
-    app_id = get_active_app_id()
-
-    # A Spotify session left open on the Onn keeps reporting its last song after
-    # another app takes the screen; skip those players so the song isn't looked
-    # up as a movie.
-    players = [ONN_PRO, ONN_PRO_2]
-    if app_id not in MUSIC_APPS:
-        players = [mp for mp in players if not _is_stale_music_session(mp)]
-
-    if not title:
-        for mp in players:
-            for attr in ["media_title", "media_series_title", "title"]:
-                val = safe_state_getattr(mp, attr)
-                if val and str(val).strip() not in ["unknown", "unavailable", "None", ""]:
-                    title = str(val).strip()
-                    break
-            if title:
-                break
-
-    if not artist:
-        for mp in players:
-            for a_attr in ["media_series_title", "media_artist", "artist"]:
-                val = safe_state_getattr(mp, a_attr)
-                if val and str(val).strip() not in ["unknown", "unavailable", "None", ""]:
-                    artist = str(val).strip()
-                    break
-            if artist:
-                break
-
-    # The media-session poller (onn_playback.py) tracks the foreground app's playback,
-    # so it wins when it has an answer; then the ADB player.
-    for player_state in (safe_state_get(ONN_PLAYBACK), safe_state_get(ONN_ADB)):
-        if player_state in ["playing", "paused", "idle"]:
-            play_state = player_state
-            break
-    if not play_state:
-        play_state = safe_state_get(ONN_PRO)
-
-    generic_titles = {
-        "unknown", "unavailable", "none", "",
-        "stremio", "stremio theatrical", "ready to stream",
-        "prime video", "amazon prime video", "netflix", "youtube", "android tv"
-    }
-    if title and title.lower().strip() in generic_titles:
-        title = None
-
-    if artist and artist.lower().strip() in generic_titles:
-        artist = None
-
-    return {
-        "title": title,
-        "artist": artist,
-        "app_id": app_id,
-        "play_state": play_state or "idle",
-    }
 
 
 @service
@@ -603,224 +219,6 @@ def theater_resilience_status():
         "open_circuits": open_circuits,
         "circuit_states": _CIRCUIT_STATE,
     }
-
-
-# ------------------------------------------------------------------------------
-# SPORTS SCOREBOARD AND THE MOVIE/MUSIC POSTER
-# ------------------------------------------------------------------------------
-EAGLES_SENSOR = "sensor.philadelphia_eagles"
-SPORT_BADGES = {
-    "football": "mdi:football",
-    "basketball": "mdi:basketball",
-    "hockey": "mdi:hockey-puck",
-    "baseball": "mdi:baseball",
-    "soccer": "mdi:soccer",
-}
-
-
-def _period_label(sport, period, clock):
-    """'Q3 4:12', 'P2 10:05', or the clock alone for baseball ('Top 5th')."""
-    if sport == "baseball":
-        return clock
-    if period and clock:
-        return f"{'P' if sport == 'hockey' else 'Q'}{period} {clock}"
-    return None
-
-
-def _set_sports_poster(source_label=None):
-    """Writes the featured team's scoreboard to the theater poster. source_label
-    (e.g. "HDHomeRun") is shown in the pre-game subtitle when given."""
-    team_sensor = safe_state_getattr(FEATURED_TEAM, "sensor") or EAGLES_SENSOR
-    try:
-        team = state.getattr(team_sensor) or {}
-    except Exception:
-        team = {}
-    attr = team.get
-    sport = attr("sport") or "football"
-
-    opp_name = attr("opponent_name")
-    opp_abbr = attr("opponent_abbr") or opp_name or "OPP"
-    team_abbr = attr("team_abbr") or "PHI"
-    team_score = attr("team_score")
-    opp_score = attr("opponent_score")
-    quarter = attr("quarter")
-    clock = attr("clock")
-    down_dist = attr("down_distance_text")
-    team_logo = attr("team_logo") or EAGLES_LOGO_FALLBACK
-    team_name = attr("team_name") or "Eagles"
-    game_state = safe_state_get(team_sensor)
-    trim = safe_state_get(ANNOUNCER_VOLUME) or "0.0"
-
-    if game_state == "IN" and team_score is not None and opp_score is not None:
-        sports_title = f"{team_abbr} {team_score} - {opp_score} {opp_abbr}"
-        sub_parts = []
-        period = _period_label(sport, quarter, clock)
-        if period:
-            sub_parts.append(period)
-        if down_dist:
-            sub_parts.append(down_dist)
-        sub_parts.append(f"Booth Trim: {trim} dB")
-        sports_subtitle = " • ".join(sub_parts)
-    elif game_state == "POST" and team_score is not None and opp_score is not None:
-        sports_title = f"FINAL: {team_abbr} {team_score} - {opp_score} {opp_abbr}"
-        sports_subtitle = f"Final Score • Stadium Surround • Booth Trim: {trim} dB"
-    else:
-        sports_title = f"{team_name} vs {opp_name}" if opp_name else "Live Sports Broadcast"
-        sub_parts = ["Stadium Surround"] + ([source_label] if source_label else []) + [f"Booth Trim: {trim} dB"]
-        sports_subtitle = " • ".join(sub_parts)
-
-    set_theater_poster(
-        team_logo, sports_title, sports_subtitle,
-        backdrop_url=SPORTS_BACKDROP, media_type="sports",
-        source="sports", badge_icon=SPORT_BADGES.get(sport, "mdi:scoreboard"), badge_color="green",
-        team_logo=team_logo,
-        opponent_logo=attr("opponent_logo"),
-        team_score=team_score,
-        opponent_score=opp_score,
-        team_abbr=team_abbr,
-        opponent_abbr=opp_abbr,
-        quarter=quarter,
-        clock=clock,
-        down_distance_text=down_dist,
-        last_play=attr("last_play"),
-        possession=attr("possession"),
-        game_state=game_state,
-    )
-
-
-# Plain function (no trigger): called directly by the play_* services and by the
-# debounced trigger wrapper below.
-def update_theater_media_art():
-    """Set the theater poster in movie, music and sports modes. In order: the sports
-    scoreboard; Spotify album art; YouTube; then for other video apps an art lookup
-    by title, the Onn's own cover art, a generic poster with the title, and finally
-    the app's brand card."""
-    mode = safe_state_get(THEATER_MODE)
-    if mode not in ["movie", "music", "sports"]:
-        return
-
-    media_info = get_active_media_info()
-    raw_title = media_info["title"]
-    artist = media_info["artist"]
-    app_id = media_info["app_id"]
-    play_state = media_info["play_state"]
-
-    onn_art = (
-        safe_state_getattr(ONN_PRO, "entity_picture")
-        or safe_state_getattr(ONN_PRO_2, "entity_picture")
-    )
-    if onn_art and mode != "music" and app_id not in MUSIC_APPS:
-        if "spotifycdn.com" in str(onn_art) or "spotify" in str(onn_art).lower():
-            onn_art = None
-
-    if mode == "sports" or app_id in SPORTS_APPS:
-        _set_sports_poster()
-        return
-
-    # In movie mode, ignore any lingering background Spotify sessions
-    if mode == "movie":
-        if app_id in MUSIC_APPS:
-            app_id = STREMIO_APP
-            raw_title = None
-            artist = None
-            onn_art = None
-
-    if mode == "music" or app_id in MUSIC_APPS:
-        album_art = (
-            onn_art
-            or safe_state_getattr(SPOTIFY_PLAYER, "entity_picture")
-            or MUSIC_FALLBACK_ART
-        )
-        music_title = (
-            raw_title
-            or safe_state_getattr(SPOTIFY_PLAYER, "media_title")
-            or "Spotify Music"
-        )
-        artist_val = artist or safe_state_getattr(SPOTIFY_PLAYER, "media_artist") or "Spotify"
-        album = safe_state_getattr(SPOTIFY_PLAYER, "media_album_name") or "Hi-Fi Audio"
-        set_theater_poster(
-            album_art, music_title, f"{artist_val} • {album}",
-            backdrop_url=album_art, media_type="music",
-            source="spotify", badge_icon="mdi:spotify", badge_color="green",
-        )
-        return
-
-    if app_id in YOUTUBE_APPS:
-        yt_art = onn_art or APP_BRAND_ART["youtube"]["poster"]
-        set_theater_poster(
-            yt_art, raw_title or "YouTube", _stream_status_label(play_state, "YouTube"),
-            backdrop_url=yt_art, media_type="youtube",
-            source="youtube", badge_icon="mdi:youtube", badge_color="red",
-        )
-        return
-
-    stream_src = _stream_app(app_id)
-    app_label, badge_icon, badge_color = STREAM_APP_BADGES[stream_src]
-
-    subtitle_val = _stream_status_label(play_state, app_label)
-
-    # 1. Art lookup by title (TMDB, then Cinemeta, then TVMaze)
-    data = _fetch_movie_or_tv_art(raw_title, artist=artist) if (raw_title or artist) else None
-    if data and isinstance(data, dict) and data.get("poster"):
-        set_theater_poster(
-            data["poster"], data.get("title") or raw_title or artist, subtitle_val,
-            raw_title=raw_title or artist or "", backdrop_url=data.get("backdrop", ""),
-            media_type=data.get("media_type", "movie"),
-            source=data.get("source", stream_src), badge_icon=badge_icon, badge_color=badge_color,
-        )
-        return
-
-    # 2. The Onn's own cover art
-    if onn_art and onn_art not in ["unknown", "unavailable", "None", ""]:
-        set_theater_poster(
-            onn_art, raw_title or artist or "Now Playing", subtitle_val,
-            raw_title=raw_title or artist or "", backdrop_url=onn_art,
-            media_type="movie", source="androidtv_stream",
-            badge_icon=badge_icon, badge_color=badge_color,
-        )
-        return
-
-    # 3. No image found, but there is a title: generic poster with the title
-    if raw_title or artist:
-        candidates = get_search_candidates(raw_title, artist=artist)
-        best_title = artist if (artist and artist not in ["Stremio", "Prime Video", "Netflix", "None"]) else (candidates[0] if candidates else raw_title)
-        fallback_poster = MOVIE_FALLBACK_POSTER
-        set_theater_poster(
-            fallback_poster, best_title,
-            subtitle_val,
-            raw_title=raw_title or "",
-            backdrop_url=MOVIE_FALLBACK_BACKDROP,
-            media_type="movie", source=f"{stream_src}_title_match",
-            badge_icon=badge_icon, badge_color=badge_color,
-        )
-        return
-
-    # 4. Nothing at all: the app's brand card (APP_BRAND_ART)
-    brand = APP_BRAND_ART.get(stream_src)
-    if brand:
-        fallback_poster = brand["poster"]
-        fallback_backdrop = brand["backdrop"]
-        fallback_title = brand["title"]
-        badge_icon = brand.get("badge_icon", badge_icon)
-        badge_color = brand.get("badge_color", badge_color)
-        if play_state in ["playing", "on"]:
-            fallback_sub = brand["subtitle"]
-        else:
-            fallback_sub = f"Ready to Stream • {fallback_title}"
-    else:
-        fallback_poster = MOVIE_FALLBACK_POSTER
-        fallback_backdrop = MOVIE_FALLBACK_BACKDROP
-        fallback_title = app_label
-        fallback_sub = subtitle_val
-
-    set_theater_poster(
-        fallback_poster, fallback_title,
-        fallback_sub,
-        raw_title="",
-        backdrop_url=fallback_backdrop,
-        media_type="movie", source=f"{stream_src}_stream",
-        badge_icon=badge_icon, badge_color=badge_color,
-    )
 
 
 @state_trigger(
@@ -858,173 +256,6 @@ def on_theater_media_changed():
     task.unique("theater_media_art")
     task.sleep(0.5)
     update_theater_media_art()
-
-
-# ------------------------------------------------------------------------------
-# GAMING PC WINDOW AND THE GAME POSTER
-# HASS.Agent on the PC reports the foreground window; the "Gaming PC Active
-# Game" template in configuration.yaml filters it into sensor.gaming_pc_active_game,
-# and pyscript/modules/pc_window.py reads it.
-# ------------------------------------------------------------------------------
-RE_CAMEL_GAP = re.compile(r"(?<=[a-z])(?=[A-Z])")
-
-
-def _spaced_title(title):
-    """Process names like "ApeOut" -> "Ape Out" so art lookups match. Titles with spaces are left alone."""
-    t = str(title or "").strip()
-    return t if " " in t else RE_CAMEL_GAP.sub(" ", t)
-
-
-def is_pc_game_playing():
-    """Returns True if a PC game is actively running on the ROG Gaming PC."""
-    win = safe_state_get(PC_ACTIVE_WINDOW)
-    title, state_val, _ = parse_pc_active_window(win)
-    return state_val == "playing"
-
-
-# Plain function (no trigger): called directly by play_pc_game and by the
-# debounced trigger wrapper below.
-def _game_now_showing(gpu_temp_str):
-    """Work out what game mode is showing. The first match wins:
-      1. Batocera playing a game
-      2. The PC playing a game
-      3. Steam Big Picture menu on the PC
-      4. Batocera in its game menu
-      5. The PC on and a Moonlight app open on the Onn
-      6. Nothing: the EmulationStation idle card
-    Returns a dict:
-      title        the game's name ("" for none); also sent as raw_title
-      display      the title to show if the art lookup finds nothing better
-      state        "playing" or "idle"
-      system       the system label on the poster (SNES, PC, STEAM...)
-      subtitle     the line under the title
-      art_system   which system to look up box art for; None skips the lookup
-      defaults     SYSTEM_ART_MAP entry to use when there is no box art
-      badge_icon, badge_color
-    """
-    batocera_title = safe_state_get(BATOCERA_GAME)
-    batocera_sys = (safe_state_get(BATOCERA_SYSTEM) or "").lower()
-    batocera_st = safe_state_get(BATOCERA_STATE)
-    batocera_has_title = batocera_title and batocera_title not in ["None", "unknown", "unavailable", ""]
-
-    # sensor.gaming_pc_active_game, filtered from HASS.Agent's active window
-    pc_title, pc_st, is_steam = parse_pc_active_window(safe_state_get(PC_ACTIVE_WINDOW))
-    is_pc_playing = pc_st == "playing" and bool(pc_title)
-
-    # 1. Batocera playing a game
-    if batocera_st == "playing" and batocera_has_title:
-        title = batocera_title
-        art_system = batocera_sys
-        if batocera_sys == "moonlight" and is_pc_playing:
-            # Batocera only knows it launched Moonlight/Big Picture; the PC knows the game
-            title = _spaced_title(pc_title)
-            art_system = "pc"
-        if batocera_sys == "moonlight":
-            subtitle = "🎮 Streaming • PC via Moonlight"
-        else:
-            subtitle = f"🎮 Playing • {(batocera_sys.upper() or 'RETRO')} Gaming"
-        return {
-            "title": title, "display": title, "state": "playing",
-            "system": batocera_sys.upper() or "RETRO", "subtitle": subtitle,
-            "art_system": art_system if title else None,
-            "defaults": SYSTEM_ART_MAP.get(batocera_sys, SYSTEM_ART_MAP["default"]),
-            "badge_icon": "mdi:gamepad-variant", "badge_color": "green",
-        }
-
-    # 2. The PC playing a game
-    if is_pc_playing:
-        temp_suffix = f" (GPU: {gpu_temp_str})" if gpu_temp_str else ""
-        return {
-            "title": pc_title, "display": pc_title, "state": "playing",
-            "system": "STEAM" if is_steam else "PC",
-            "subtitle": f"🎮 Playing • ASUS ROG Gaming PC{temp_suffix}",
-            "art_system": "pc", "defaults": SYSTEM_ART_MAP["pc"],
-            "badge_icon": "mdi:steam" if is_steam else "mdi:desktop-tower", "badge_color": "purple",
-        }
-
-    temp_suffix = f" • GPU {gpu_temp_str}" if gpu_temp_str else ""
-
-    # 3. Steam Big Picture menu on the PC
-    if pc_st == "idle" and is_steam:
-        return {
-            "title": "Steam Big Picture Mode", "display": "Steam Big Picture Mode", "state": "idle",
-            "system": "STEAM", "subtitle": f"🕹️ Ready • Steam Library & Carousel{temp_suffix}",
-            "art_system": None, "defaults": SYSTEM_ART_MAP["steam"],
-            "badge_icon": "mdi:steam", "badge_color": "blue",
-        }
-
-    # 4. Batocera in its game menu
-    if batocera_has_title:
-        return {
-            "title": batocera_title, "display": batocera_title, "state": batocera_st or "idle",
-            "system": batocera_sys.upper() or "ARCADE",
-            "subtitle": "🕹️ Ready • EmulationStation System Menu",
-            "art_system": batocera_sys,
-            "defaults": SYSTEM_ART_MAP.get(batocera_sys, SYSTEM_ART_MAP["default"]),
-            "badge_icon": "mdi:gamepad-variant", "badge_color": "green",
-        }
-
-    # 5. The PC on, and a Moonlight/Steam Link app open on the Onn. A PC that is
-    #    just switched on (or Batocera between games) doesn't count.
-    pc_on = safe_state_get(PC_SWITCH) == "on" or safe_state_get(PC_ONLINE) == "on"
-    if pc_on and get_active_app_id() in GAME_APPS:
-        return {
-            "title": "ASUS ROG Gaming PC", "display": "ASUS ROG Gaming PC", "state": "idle",
-            "system": "PC", "subtitle": f"🕹️ Ready • PC Gaming via Moonlight{temp_suffix}",
-            "art_system": None, "defaults": SYSTEM_ART_MAP["pc"],
-            "badge_icon": "mdi:desktop-tower", "badge_color": "purple",
-        }
-
-    # 6. Nothing: the EmulationStation idle card
-    return {
-        "title": "", "display": "EmulationStation Carousel", "state": "idle",
-        "system": "ARCADE", "subtitle": "🕹️ Ready • EmulationStation System Menu",
-        "art_system": None, "defaults": SYSTEM_ART_MAP["default"],
-        "badge_icon": "mdi:gamepad-variant", "badge_color": "green",
-    }
-
-
-def update_game_poster():
-    """Set the box art and theater poster in game mode, from Batocera or the gaming PC.
-    _game_now_showing() decides what is showing; this looks up the box art and sets it."""
-    if safe_state_get(THEATER_MODE) != "game":
-        return
-
-    gpu_temp = safe_state_get(PC_GPU_TEMP)
-    gpu_temp_str = f"{round(float(gpu_temp))}°C" if (gpu_temp and str(gpu_temp).replace('.', '', 1).isdigit()) else ""
-
-    show = _game_now_showing(gpu_temp_str)
-    data = None
-    if show["art_system"] is not None:
-        data = _fetch_game_art_from_secrets(show["title"], show["art_system"])
-
-    poster_val = data.get("poster") if (data and data.get("poster")) else show["defaults"]["poster"]
-    backdrop_val = data.get("backdrop") if (data and data.get("backdrop")) else show["defaults"]["backdrop"]
-    source_val = data.get("source", "system_art") if data else "system_art"
-    final_title = data.get("title", show["display"]) if data else show["display"]
-
-    state.set(
-        THEATER_BOXART,
-        value=poster_val,
-        new_attributes={
-            "friendly_name": "Theater Box Art",
-            "title": final_title,
-            "raw_title": show["title"],
-            "system": show["system"],
-            "backdrop_url": backdrop_val,
-            "media_type": "game",
-            "source": source_val,
-            "state": show["state"],
-            "gpu_temperature": gpu_temp_str,
-        },
-    )
-
-    set_theater_poster(
-        poster_val, final_title, show["subtitle"],
-        raw_title=show["title"], backdrop_url=backdrop_val, media_type="game",
-        source=source_val, badge_icon=show["badge_icon"], badge_color=show["badge_color"],
-        system=show["system"], gpu_temperature=gpu_temp_str,
-    )
 
 
 @state_trigger(

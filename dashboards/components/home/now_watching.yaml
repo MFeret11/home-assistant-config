@@ -26,6 +26,13 @@
         td { border: none !important; padding: 0 !important; text-align: center; width: 33%; vertical-align: middle; font-weight: 600; }
         td b { font-family: "Bricolage Grotesque", Inter, sans-serif; font-size: 30px; }
         small { opacity: 0.7; font-weight: 400; }
+        /* Leaders: one table per team after the scoreboard; label, name, stats. */
+        table ~ table { margin: 12px 0 0; }
+        table ~ table th { text-align: left; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.6; padding: 0 0 4px !important; border: none !important; }
+        table ~ table td { text-align: left; width: auto; font-weight: 400; font-size: 14px; padding: 3px 10px 3px 0 !important; vertical-align: baseline; }
+        table ~ table td:first-child { width: 3.2em; opacity: 0.6; font-size: 13px; }
+        table ~ table td:nth-child(2) { font-weight: 600; white-space: nowrap; width: 8.5em; }
+        table ~ table td:last-child { opacity: 0.75; font-size: 13px; padding-right: 0 !important; }
 
 - type: markdown
   content: >-

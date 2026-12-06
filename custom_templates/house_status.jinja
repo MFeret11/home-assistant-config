@@ -21,13 +21,16 @@
   {%- for e, n in parts.items() if states(e) | is_number and states(e) | float <= 20 -%}
     {%- set ns.l = ns.l + [{'emoji': '🧰', 'icon': 'mdi:tools', 'text': n ~ ': ' ~ states(e) | int ~ '%'}] -%}
   {%- endfor -%}
-  {#- Phones and the vacuum are left out: they charge daily. -#}
+  {#- Phones (and their Google Maps trackers) and the vacuum are left out:
+      they charge daily. The label is the device part of the sensor's name,
+      "small pad Battery level" -> "Small pad battery: 13%". -#}
   {%- for s in states.sensor
        | selectattr('attributes.device_class', 'defined')
        | selectattr('attributes.device_class', 'eq', 'battery')
        if s.state | is_number and s.state | float <= 20
-       and not (s.entity_id is search('pixel_8|iphone|vaculina')) -%}
-    {%- set ns.l = ns.l + [{'emoji': '🔋', 'icon': 'mdi:battery-alert-variant-outline', 'text': s.name ~ ': ' ~ s.state | int ~ '%'}] -%}
+       and not (s.entity_id is search('pixel_8|iphone|vaculina|^sensor\.(my|partner)_battery')) -%}
+    {%- set device = s.name | regex_replace('(?i)\s*battery( level)?$', '') -%}
+    {%- set ns.l = ns.l + [{'emoji': '🔋', 'icon': 'mdi:battery-alert-variant-outline', 'text': device[:1] | upper ~ device[1:] ~ ' battery: ' ~ s.state | int ~ '%'}] -%}
   {%- endfor -%}
   {%- set flags = {
     'binary_sensor.vaculina_problem': 'Vacuum reports a problem',

@@ -60,3 +60,7 @@ basement_themes.json.tmp
 # Who owns each Tailscale address that watches TV through xTeVe (pyscript/now_watching.py)
 pyscript/private/*
 !pyscript/private/*.example
+
+# Third-party blueprints (HA defaults, Blackshome Sensor Light): none are used,
+# and they aren't our code. They stay on disk; HA re-creates its own at startup.
+blueprints/

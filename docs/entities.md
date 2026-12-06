@@ -113,7 +113,7 @@ If the entity ID itself has to change (for example, a replaced device came back 
 - `input_select.basement_theater_mode`: AV intent (`Movie`, `Game`, `Music`, `Sports`, `Off`).
 - `sensor.theater_mode`: Hardware status resolver (`movie`, `game`, `music`, `sports`, `off`).
 - `sensor.theater_current_poster`: Active movie/streaming poster URL and metadata attributes. The `source` attribute shows where the art came from (`tmdb`, `cinemeta`, `tvmaze`, `steamgriddb`, `libretro`, `*_title_match` or brand fallbacks), which is the quickest way to confirm lookups are resolving.
-- `sensor.theater_current_boxart`: Dedicated retro gaming box art and hero backdrop sensor (SteamGridDB / RAWG / Libretro / curated `SYSTEM_ART_MAP` fallback per-system).
+- `sensor.theater_current_boxart`: Dedicated retro gaming box art and hero backdrop sensor (SteamGridDB / RAWG / Libretro / curated `SYSTEM_ART_MAP` fallback per-system, local files in `www/theater/fallback/`, in `pyscript/modules/theater_posters.py`).
 - `sensor.basement_palette`: Palette in use (a theme id, or `normal` for none). Attributes: `label` (display name) and `swatch` (its colors as `"r, g, b"` strings, for the dashboard's Themes row).
 - `pyscript.basement_theme_tab`: Theme library filter (`all`, `moods`, `holidays`, `mine`); kept across restarts.
 - `pyscript.basement_theme_slot_1` … `pyscript.basement_theme_slot_12`: The library pop-up's pills, `shown` or `hidden`. Attributes: `palette_id`, `name`, `icon`, `swatch`, `edited`. Filled by `_refresh_library()`; recorder-excluded.
