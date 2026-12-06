@@ -63,6 +63,12 @@ House Kitchen: &house
   mdc-text-field-fill-color: "var(--house-raised)"
   mdc-text-field-disabled-fill-color: "var(--house-surface)"
   input-ink-color: "var(--house-text)"
+  # Newer text boxes (2026.x) take their colors from these instead. Their defaults
+  # follow HA's own light/dark mode, which gave a light box with this theme's light
+  # text: what you typed couldn't be read.
+  ha-color-form-background: "var(--house-raised)"
+  ha-color-form-background-hover: "var(--house-line)"
+  ha-color-form-background-disabled: "var(--house-surface)"
   code-editor-background-color: "var(--house-surface)"
 
   # --- cards ---------------------------------------------------------------
