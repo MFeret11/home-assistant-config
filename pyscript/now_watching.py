@@ -9,6 +9,9 @@
 #                             tuner streams to), game (see below).
 #   sensor.now_watching_game  the Team Tracker sensor of the game on screen
 #                             (sensor.philadelphia_eagles), or "none".
+#                             Attributes leaders and big_games: each team's
+#                             top player per stat and anyone having a big
+#                             game (see "Game leaders" below).
 #   sensor.tv_remote_viewers who is watching through xTeVe (family over
 #                             Tailscale): their names ("Dad, Brother") or
 #                             "none". Attribute viewers: name, channel,
@@ -23,6 +26,12 @@
 # each Tailscale address is (copy tv_viewers.yaml.example). xTeVe's tuner is
 # the one streaming to the Pi's own address (the local end of xTeVe's
 # connection to the HDHomeRun).
+#
+# Game leaders: while the game is live (and once more at the final), it reads
+# ESPN's game summary at most every LEADERS_EVERY_S and keeps each team's top
+# player per stat in LEADER_ROWS. A player at or past a row's "big game" mark
+# is listed in big_games. Baseball has no leader list, so it reads the box
+# score instead: each team's best hitter and starting pitcher (BASEBALL_BIG).
 #
 # It reads the guide xTeVe already serves (the nightly filtered file, see
 # docs/network.md), at most once an hour while watching, and keeps it in
@@ -43,6 +52,33 @@ XTEVE_PORT = 34400
 HDHOMERUN_STREAM_PORT = 5004
 VIEWERS_FILE = "/config/pyscript/private/tv_viewers.yaml"
 
+SUMMARY_URL = ("https://site.api.espn.com/apis/site/v2/sports/"
+               "{sport}/{league}/summary?event={event}")
+LEADERS_EVERY_S = 60     # read the game summary at most this often
+
+# Rows of the leaders table, per sport: (ESPN leader name, row label, big game
+# at or past this number). A row with label None counts only for big games.
+LEADER_ROWS = {
+    "football": [
+        ("passingYards", "Pass", 300),     # yards
+        ("rushingYards", "Rush", 100),
+        ("receivingYards", "Rec", 100),
+        ("sacks", None, 2),
+    ],
+    "basketball": [
+        ("points", "Pts", 30),
+        ("rebounds", "Reb", 15),
+        ("assists", "Ast", 12),
+    ],
+    "hockey": [
+        ("goals", "Goals", 2),
+        ("assists", "Ast", 3),
+        ("points", "Pts", 3),
+    ],
+}
+# Baseball big game: a hitter at or past any of these, or a pitcher's strikeouts.
+BASEBALL_BIG = {"HR": 2, "H": 4, "RBI": 4, "K": 10}
+
 TUNERS = ["sensor.tuner0", "sensor.tuner1"]
 # Same teams as custom_templates/sports.jinja games_panel().
 TEAM_SENSORS = [
@@ -61,6 +97,7 @@ VIEWERS_ATTRS = {"friendly_name": "TV Remote Viewers", "icon": "mdi:account-eye"
 _guide = {"fetched": 0, "channels": {}}
 _people = {"by_ip": None}   # Tailscale address → name, read once from VIEWERS_FILE
 _viewers = {}               # name → {"since": ts, "seen": ts, "channel": ..., "program": ...}
+_leaders = {"event": None, "fetched": 0, "final": False, "rows": [], "big": []}
 
 
 @pyscript_compile
@@ -100,6 +137,108 @@ def _parse_guide(xml_bytes):
         channels.setdefault(name, []).append(
             (start, stop, (p.findtext("title") or "").strip(), (p.findtext("desc") or "").strip()))
     return channels
+
+
+@pyscript_compile
+def _fetch_summary(url, timeout=10):
+    """ESPN's game summary, cut down to the parts the leaders need:
+    {"leaders": [...], "players": [...]}, or None on any error."""
+    import json
+    import urllib.request
+    try:
+        with urllib.request.urlopen(url, timeout=timeout) as resp:
+            data = json.loads(resp.read())
+    except Exception:
+        return None
+    return {"leaders": data.get("leaders") or [],
+            "players": (data.get("boxscore") or {}).get("players") or []}
+
+
+@pyscript_compile
+def game_leaders(summary, sport, us_id, rows_by_sport, baseball_big):
+    """(table rows, big games) from a cut-down summary.
+    Table row: {"label", "us", "us_line", "them", "them_line"}; a side with no
+    leader is "". Big game: "S. Barkley (PHI) · 24 CAR, 142 YDS, 2 TD"."""
+    us_id = str(us_id)
+
+    def side(team):
+        return "us" if str(team.get("id")) == us_id else "them"
+
+    found, big = {}, []          # found[(label, side)] = (name, line)
+    if sport == "baseball":
+        for team in summary.get("players") or []:
+            who, abbr = side(team.get("team") or {}), (team.get("team") or {}).get("abbreviation", "")
+            for group in team.get("statistics") or []:
+                labels = group.get("labels") or []
+                rows = []
+                for a in group.get("athletes") or []:
+                    stats = dict(zip(labels, a.get("stats") or []))
+                    rows.append((a.get("athlete", {}).get("shortName", ""), stats))
+                if not rows:
+                    continue
+
+                def num(stats, key):
+                    try:
+                        return float(stats.get(key) or 0)
+                    except ValueError:
+                        return 0.0
+
+                if "IP" in labels:       # pitching: the starter is listed first
+                    name, st = rows[0]
+                    line = f"{st.get('IP', '0')} IP, {st.get('K', '0')} K, {st.get('ER', '0')} ER"
+                    found[("Pitch", who)] = (name, line)
+                    if num(st, "K") >= baseball_big["K"]:
+                        big.append(f"{name} ({abbr}) · {line}")
+                else:                    # batting: most bases and runs driven in
+                    def score(row):
+                        st = row[1]
+                        return num(st, "H") + 3 * num(st, "HR") + num(st, "RBI")
+                    best = max(rows, key=score)
+                    for name, st in rows:
+                        parts = [st.get("H-AB", "0-0")]
+                        if num(st, "HR"):
+                            parts.append(f"{st['HR']} HR" if num(st, "HR") > 1 else "HR")
+                        if num(st, "RBI"):
+                            parts.append(f"{st['RBI']} RBI")
+                        line = ", ".join(parts)
+                        if (name, st) == best:
+                            found[("Bat", who)] = (name, line)
+                        if any(num(st, k) >= baseball_big[k] for k in ("HR", "H", "RBI")):
+                            big.append(f"{name} ({abbr}) · {line}")
+        labels = ["Bat", "Pitch"]
+    else:
+        rows = rows_by_sport.get(sport) or []
+        marks = {key: (label, mark) for key, label, mark in rows}
+        for team in summary.get("leaders") or []:
+            who, abbr = side(team.get("team") or {}), (team.get("team") or {}).get("abbreviation", "")
+            for cat in team.get("leaders") or []:
+                if cat.get("name") not in marks or not cat.get("leaders"):
+                    continue
+                label, mark = marks[cat["name"]]
+                top = cat["leaders"][0]
+                name = (top.get("athlete") or {}).get("shortName", "")
+                line = str(top.get("displayValue", ""))
+                if label:
+                    found[(label, who)] = (name, line)
+                try:
+                    value = float(top.get("value"))
+                except (TypeError, ValueError):
+                    try:
+                        value = float(line)
+                    except ValueError:
+                        value = 0.0
+                if value >= mark:
+                    shown = line if label else f"{line} {(cat.get('displayName') or cat['name']).lower()}"
+                    big.append(f"{name} ({abbr}) · {shown}")
+        labels = [label for _, label, _ in rows if label]
+
+    table = []
+    for label in labels:
+        us, them = found.get((label, "us"), ("", "")), found.get((label, "them"), ("", ""))
+        if us[0] or them[0]:
+            table.append({"label": label, "us": us[0], "us_line": us[1],
+                          "them": them[0], "them_line": them[1]})
+    return table, list(dict.fromkeys(big))
 
 
 @pyscript_compile
@@ -255,8 +394,35 @@ def _load_guide(force=False):
 
 def _write(entity_id, value, attrs):
     """Write only on a change, so a steady program adds no database rows."""
-    if _get(entity_id) != value or _attrs(entity_id).get("channel") != attrs.get("channel"):
+    if _get(entity_id) != value or dict(_attrs(entity_id)) != attrs:
         state.set(entity_id, value, attrs)
+
+
+def _update_leaders(game):
+    """Refresh _leaders for the game on screen: while it is live, at most every
+    LEADERS_EVERY_S, and once more after the final."""
+    if not game:
+        _leaders.update(event=None, rows=[], big=[])
+        return
+    a = _attrs(game)
+    game_state = _get(game)
+    if _leaders["event"] != a.get("event_id"):
+        _leaders.update(event=a.get("event_id"), fetched=0, final=False, rows=[], big=[])
+    if game_state == "PRE" or not a.get("event_id"):
+        return
+    if game_state == "POST" and _leaders["final"]:
+        return
+    if time.time() - _leaders["fetched"] < LEADERS_EVERY_S:
+        return
+    _leaders["fetched"] = time.time()
+    url = SUMMARY_URL.format(sport=a.get("sport_path"), league=a.get("league_path"),
+                             event=a.get("event_id"))
+    summary = task.executor(_fetch_summary, url)
+    if summary is None:
+        return                      # keep the last good table; try again next time
+    rows, big = game_leaders(summary, a.get("sport"), a.get("team_id"),
+                             LEADER_ROWS, BASEBALL_BIG)
+    _leaders.update(rows=rows, big=big, final=game_state == "POST")
 
 
 def _update(active):
@@ -283,7 +449,9 @@ def _update(active):
     if prog:
         attrs.update(description=prog[3], start=_iso(prog[0]), end=_iso(prog[1]))
     _write(NOW_WATCHING, prog[2] if prog else "Not in guide", attrs)
-    _write(NOW_WATCHING_GAME, game or "none", dict(GAME_ATTRS, channel=name))
+    _update_leaders(game)
+    _write(NOW_WATCHING_GAME, game or "none",
+           dict(GAME_ATTRS, channel=name, leaders=_leaders["rows"], big_games=_leaders["big"]))
     _update_viewers(active, now_ts)
 
 
@@ -332,6 +500,7 @@ def now_watching_follow():
         active = _active_tuners()
         if not active:
             _write(NOW_WATCHING, "off", dict(WATCHING_ATTRS))
+            _update_leaders(None)
             _write(NOW_WATCHING_GAME, "none", dict(GAME_ATTRS))
             _viewers.clear()
             _write_viewers()

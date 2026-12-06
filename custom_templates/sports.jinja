@@ -71,9 +71,10 @@
 {#- Game-stats card (dashboards/components/home/now_watching.yaml): the Philly
     game on the TV right now (sensor.now_watching_game, pyscript/now_watching.py).
     Score and clock, then what the sport has: down and distance and timeouts
-    (football), count, outs and runners (baseball), shots (hockey); the last
-    play, and each side's chance to win. -#}
-{%- macro watching_panel(entity) -%}
+    (football), count, outs and runners (baseball), shots (hockey), and each
+    side's chance to win. Then anyone having a big game and each team's
+    leaders (attributes of game_entity, from pyscript/now_watching.py). -#}
+{%- macro watching_panel(entity, game_entity='sensor.now_watching_game') -%}
   {%- set s = states(entity) -%}
   {%- set a = states[entity].attributes if states[entity] is not none else {} -%}
   {%- set sport = a.get('sport') -%}
@@ -109,8 +110,19 @@
     {%- set lines = lines + ['Chance to win ' ~ us ~ ' ' ~ (p * 100) | round | int ~ '% · ' ~ them ~ ' ' ~ (100 - (p * 100) | round | int) ~ '%'] -%}
   {%- endif %}
 {% for line in lines %}{{ line }}<br>{% endfor %}
-  {%- if a.get('last_play') %}
-<small>{{ a.get('last_play') | trim }}</small>
+{%- endif %}
+{%- if s in ['IN', 'POST'] %}
+  {%- for line in state_attr(game_entity, 'big_games') or [] %}
+<b>Big game</b> · {{ line }}<br>
+  {%- endfor %}
+  {%- set leaders = state_attr(game_entity, 'leaders') or [] %}
+  {%- if leaders %}
+<table>
+<tr><td></td><td><small>{{ us }}</small></td><td><small>{{ them }}</small></td></tr>
+    {%- for row in leaders %}
+<tr><td><small>{{ row.label }}</small></td><td>{{ row.us }}<br><small>{{ row.us_line }}</small></td><td>{{ row.them }}<br><small>{{ row.them_line }}</small></td></tr>
+    {%- endfor %}
+</table>
   {%- endif %}
 {%- endif %}
 {%- endmacro -%}
