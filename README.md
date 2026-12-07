@@ -48,6 +48,18 @@ flowchart LR
 | [`scripts/telemetry/`](scripts/telemetry/) | Read-only tools that query the recorder DB, used to tune timings from real events |
 | [`docs/`](docs/) | Subsystem references: entities, interlocks, lighting, audio, network |
 
+## Design decisions
+
+Choices that look unusual at first glance, and why I made them:
+
+- **Python instead of YAML automations.** The theater and the lighting are state machines with timers, debouncing and ordered shutdowns. In pyscript they are ordinary functions that can be read top to bottom and tested without Home Assistant. YAML automations would spread one behavior across many files.
+- **One file per area, not many small ones.** Pyscript reloads a file when it is saved and cancels that file's running tasks, and pyscript files can't import each other. Code that shares state (the lighting mode, the current palette, the stair timers) therefore stays in one file, `basement.py` or `theater.py`, each opening with a map of its sections. Logic that needs no shared state lives in `pyscript/modules/`. `interlocks.py` is split out on purpose: saving `theater.py` must never cancel a projector cooldown.
+- **State that must survive a restart lives in Home Assistant.** Short-lived values (last motion, direction of travel) are module variables and are allowed to reset on reload. Anything the house needs after a restart is a Home Assistant entity, so it is visible on the dashboards and in history.
+- **Fail safe, not fail off.** When a reading is missing or wrong, the hardware stays in its safe state: the projector goes to standby instead of losing power, and the gaming PC's relay opens only after its current says it has shut down.
+- **Local and private.** The lights and the theater are controlled locally from the Pi; online services only supply artwork, scores, the weather and push alerts. Nothing is exposed to the internet; remote access is over Tailscale. Real names and locations stay out of this public repo.
+- **Few disk writes.** The Pi boots from an SSD over USB, so the recorder excludes chatty sensors, logging is kept quiet, and a test checks the recorder exclusions.
+- **A commit is a deploy.** The repo is mounted into the running container, so a pre-commit hook runs the quick test suites, and CI runs all of them on every push.
+
 ## Hardware
 
 Raspberry Pi 4 (SSD over USB) running Home Assistant Container, Mosquitto and a Matter server in Docker · Sonoff MG24 Zigbee coordinator · Yamaha RX-V673 receiver · Optoma projector on a current-sensing smart plug · Onn 4K Pro (Android TV) · Batocera retro-gaming PC · HDHomeRun Flex Duo, shared remotely over Tailscale through an xTeVe proxy.
@@ -58,7 +70,7 @@ Raspberry Pi 4 (SSD over USB) running Home Assistant Container, Mosquitto and a 
 python3 tests/run_all_tests.py
 ```
 
-There are seven suites with about 140 test cases, and they need only the Python standard library. Pyscript's globals (`state`, `task`, `light` and so on) are mocked so the automation modules import as plain Python. The suites cover the lighting state machine and interlocks, replays of 48 hours of recorded sensor data, and an audit of every dashboard binding. CI runs them on every push, along with a [gitleaks](https://github.com/gitleaks/gitleaks) secret scan.
+There are 19 suites; the theater, basement and Team Lights ones alone have 232 tests. They need only Python with PyYAML and Jinja2. Pyscript's globals (`state`, `task`, `light` and so on) are mocked so the automation modules import as plain Python. The suites cover the lighting state machine and interlocks, replays of 48 hours of recorded sensor data, and an audit of every dashboard binding. CI runs them on every push, along with a [gitleaks](https://github.com/gitleaks/gitleaks) secret scan.
 
 ## Working on it
 
