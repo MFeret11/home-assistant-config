@@ -80,7 +80,7 @@ class MockDomain:
     def __getattr__(self, service_name):
         def _callable(*args, **kwargs):
             spy.record(self._domain, service_name, args=args, **kwargs)
-            # Update mock state the way real HA would (matches test_theater_basement.py)
+            # Update mock state the way real HA would (matches tests/theater_harness.py)
             entity_id = kwargs.get("entity_id")
             targets = [entity_id] if isinstance(entity_id, str) else (entity_id or [])
             for target in targets:

@@ -23,9 +23,39 @@ TEST_SUITES = [
         "desc": "Guide parsing, Philly game matching and xTeVe viewer detection from sample data"
     },
     {
-        "name": "State Machine, Safety Locks & Story Suite",
-        "file": "test_theater_basement.py",
-        "desc": "Unit tests, the 3x3 mode/state matrix, theater blackout, and a 5-hour evening story"
+        "name": "Theater Sessions Suite",
+        "file": "test_theater_sessions.py",
+        "desc": "Modes, projector and cooldown, receiver, Onn, Batocera, gaming PC, power button, interlocks, tuners"
+    },
+    {
+        "name": "Theater Audio Suite",
+        "file": "test_theater_audio.py",
+        "desc": "Sound modes per app, the announcer center trim and the volume buttons"
+    },
+    {
+        "name": "Theater Art Suite",
+        "file": "test_theater_art.py",
+        "desc": "Poster and box art lookups, title clean-up, the art cache and outage backoff"
+    },
+    {
+        "name": "Basement Lighting Suite",
+        "file": "test_basement_lighting.py",
+        "desc": "Lighting modes, glow and blackout, stairs, walkouts, vacancy, curtain call, nightly reset, power sweep, a 5-hour evening story"
+    },
+    {
+        "name": "Basement Themes Suite",
+        "file": "test_basement_themes.py",
+        "desc": "Palettes, the theme library and editor, holiday patterns"
+    },
+    {
+        "name": "Team Lights Suite",
+        "file": "test_team_lights.py",
+        "desc": "Score celebrations per team and sport, featured team, TV gate, sports themes"
+    },
+    {
+        "name": "Watchdog & Contracts Suite",
+        "file": "test_watchdog_and_contracts.py",
+        "desc": "Watchdog alerts, boot suppression, pyscript/YAML contracts"
     },
     {
         "name": "Real Hardware Telemetry Replay Suite",
