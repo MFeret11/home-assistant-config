@@ -79,7 +79,7 @@ def _get_json(url, timeout=20):
     try:
         with urllib.request.urlopen(url, timeout=timeout) as resp:
             return json.loads(resp.read().decode("utf-8"))
-    except Exception:
+    except Exception:  # network, HTTP or JSON error: the caller treats None as "no data"
         return None
 
 

@@ -56,15 +56,15 @@ MAX_CHARGE_S = 4 * 3600  # 30->80% takes about 2 h; 4 h leaves room for heavy us
 def _battery_pct():
     try:
         return float(state.get(BATTERY))
-    except Exception:
+    except (NameError, TypeError, ValueError):  # missing, or "unavailable"
         return None
 
 
 def _notify(title, message):
     try:
         notify.ntfy(title=title, message=message)
-    except Exception:
-        pass
+    except Exception as e:
+        log.warning(f"[Kitchen tablet] ntfy failed: {e}")
 
 
 _low_charge = False  # the running charge began outside a window, at LOW_CHARGE_PCT
@@ -100,7 +100,7 @@ def kitchen_tablet_battery_changed(value=None, old_value=None):
     _apply_charge_window()
     try:
         new, old = float(value), float(old_value)
-    except Exception:
+    except (TypeError, ValueError):  # "unavailable" around a restart
         return
     if new <= LOW_ALERT_PCT < old:
         _notify(

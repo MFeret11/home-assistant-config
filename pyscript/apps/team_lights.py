@@ -142,14 +142,14 @@ def team_rgb(team):
 def _state(entity_id):
     try:
         return state.get(entity_id)
-    except Exception:
+    except NameError:  # pyscript raises NameError for an entity that doesn't exist
         return None
 
 
 def _attr(entity_id, name):
     try:
         return (state.getattr(entity_id) or {}).get(name)
-    except Exception:
+    except NameError:
         return None
 
 

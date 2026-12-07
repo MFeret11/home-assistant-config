@@ -1175,7 +1175,7 @@ def _hdhr_control(host, name, value=None, timeout=3.0):
         if 0x05 in out:  # error message tag
             return None
         return out.get(0x04)
-    except Exception:
+    except (OSError, struct.error, IndexError):  # tuner offline, or a short or garbled reply
         return None
 
 
@@ -1202,8 +1202,8 @@ def preempt_tuner_for_theater(target_tuner="1"):
             message=msg,
             data={"priority": "high", "tags": ["football", "tv", "warning"]}
         )
-    except Exception:
-        pass
+    except Exception as e:
+        log.warning(f"[Theater] ntfy failed: {e}")
 
     task.sleep(0.6)
     return ok

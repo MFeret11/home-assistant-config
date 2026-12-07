@@ -80,15 +80,9 @@ def run_preflight_diagnostics():
             },
         )
     except Exception as e:
-        try:
-            log.warning(f"[HealthCheck] Could not set state for sensor.basement_automation_health: {e}")
-        except Exception:
-            pass
+        log.warning(f"[HealthCheck] Could not set state for sensor.basement_automation_health: {e}")
 
-    try:
-        log.info(f"=== [Preflight Health Audit] Status: {health_status.upper()} ({len(healthy_entities)}/{len(CRITICAL_ENTITIES)} healthy) ===")
-    except Exception:
-        pass
+    log.info(f"=== [Preflight Health Audit] Status: {health_status.upper()} ({len(healthy_entities)}/{len(CRITICAL_ENTITIES)} healthy) ===")
     return diagnostic_summary
 
 
@@ -116,8 +110,8 @@ def alert_on_persistent_problems(summary):
             title="Basement health: device offline",
             message="Unavailable for over an hour: " + "; ".join(sorted(new)),
         )
-    except Exception:
-        pass
+    except Exception as e:
+        log.warning(f"[HealthCheck] ntfy failed: {e}")
 
 
 @time_trigger("startup")
@@ -137,16 +131,10 @@ def trigger_database_maintenance():
         recorder.purge(keep_days=7, repack=True, apply_filter=False)
         log.info("[HealthCheck] Triggered recorder.purge with repack=True on home-assistant_v2.db")
     except Exception as e:
-        try:
-            log.warning(f"[HealthCheck] Failed to trigger recorder repack: {e}")
-        except Exception:
-            pass
+        log.warning(f"[HealthCheck] Failed to trigger recorder repack: {e}")
 
 
 @service
 def test_pyscript():
     """Test service to verify Pyscript execution."""
-    try:
-        log.info("=== Pyscript engine is online and operational ===")
-    except Exception:
-        pass
+    log.info("=== Pyscript engine is online and operational ===")

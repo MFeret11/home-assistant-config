@@ -101,7 +101,7 @@ def _download(url, timeout=10):
     try:
         with urllib.request.urlopen(url, timeout=timeout) as resp:
             return resp.read()
-    except Exception:
+    except Exception:  # network, HTTP or JSON error: the caller treats None as "no data"
         return None
 
 
@@ -142,7 +142,7 @@ def _fetch_summary(url, timeout=10):
     try:
         with urllib.request.urlopen(url, timeout=timeout) as resp:
             data = json.loads(resp.read())
-    except Exception:
+    except Exception:  # network, HTTP or JSON error: the caller treats None as "no data"
         return None
     return {"leaders": data.get("leaders") or [],
             "players": (data.get("boxscore") or {}).get("players") or []}
@@ -329,7 +329,7 @@ def game_on_program(prog, games):
 def _get(entity_id):
     try:
         return state.get(entity_id)
-    except Exception:
+    except NameError:  # pyscript raises NameError for an entity that doesn't exist
         return None
 
 

@@ -26,7 +26,7 @@ SENSOR_ATTRS = {"friendly_name": "Theater Onn Playback", "icon": "mdi:play-pause
 def _get(entity_id):
     try:
         return state.get(entity_id)
-    except Exception:
+    except NameError:  # pyscript raises NameError for an entity that doesn't exist
         return None
 
 
@@ -43,7 +43,8 @@ def _ask_onn():
     try:
         response = service.call("androidtv", "adb_command", entity_id=ONN_ADB,
                                 command=MEDIA_SESSION_COMMAND, return_response=True)
-    except Exception:
+    except Exception as e:  # ADB dropped or timed out; the next poll tries again
+        log.debug(f"[Onn playback] adb_command failed: {e}")
         return None
     if not isinstance(response, dict):
         return None
@@ -55,11 +56,7 @@ def read_playback():
     there is no answer."""
     if _get(ONN_PRO) != "on":
         return "off"
-    app_id = None
-    try:
-        app_id = state.getattr(ONN_PRO).get("app_id")
-    except Exception:
-        pass
+    app_id = (state.getattr(ONN_PRO) or {}).get("app_id")
     return playback_state(_ask_onn(), app_id) or "unknown"
 
 

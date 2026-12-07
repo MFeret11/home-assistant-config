@@ -53,7 +53,7 @@ def _scan_secrets_file(paths, key_name):
                         l = line.strip()
                         if l.startswith(key_name + ":"):
                             return l.split(":", 1)[1].strip().strip("\"'")
-            except Exception:
+            except OSError:  # unreadable: try the next path
                 pass
     return None
 
@@ -162,10 +162,7 @@ def _record_service_failure(service_name: str):
     cs["failures"] += 1
     if cs["failures"] >= CIRCUIT_MAX_FAILURES:
         cs["tripped_until"] = time.time() + CIRCUIT_COOLDOWN
-        try:
-            log.warning(f"[Theater Resilience] Circuit breaker tripped for {service_name}! Backing off for {CIRCUIT_COOLDOWN}s.")
-        except Exception:
-            pass
+        log.warning(f"[Theater Resilience] Circuit breaker tripped for {service_name}! Backing off for {CIRCUIT_COOLDOWN}s.")
 
 
 def _record_service_success(service_name: str):

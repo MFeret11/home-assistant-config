@@ -30,7 +30,7 @@ def safe_float_get(entity_id: str, default=None):
         val = state.get(entity_id)
         if val is not None and str(val).lower() not in ["unavailable", "unknown", "none", ""]:
             return float(val)
-    except Exception:
+    except (NameError, ValueError):  # missing entity, or not a number
         pass
     return default
 
@@ -49,11 +49,7 @@ def get_cpu_temp():
         val = safe_float_get(eid, None)
         if val is None:
             continue
-        unit = None
-        try:
-            unit = state.getattr(eid).get("unit_of_measurement")
-        except Exception:
-            pass
+        unit = (state.getattr(eid) or {}).get("unit_of_measurement")
         if unit == "°F":
             val = (val - 32.0) * 5.0 / 9.0
         return round(val, 1)
@@ -112,7 +108,7 @@ def run_system_health_audit():
     transit_state = None
     try:
         transit_state = state.get("binary_sensor.transit_microservice")
-    except Exception:
+    except NameError:  # pyscript raises NameError for an entity that doesn't exist
         pass
     transit_ok = transit_state != "off"
 
@@ -160,8 +156,8 @@ def run_system_health_audit():
                 "last_audit_ts": int(time.time()),
             },
         )
-    except Exception:
-        pass
+    except Exception as e:
+        log.warning(f"[Watchdog] Could not set the audit sensor: {e}")
 
     return {
         "status": health_status,

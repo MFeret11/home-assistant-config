@@ -230,8 +230,8 @@ def ensure_entity(entity_id: str, default_val="off", attrs=None):
     if safe_state_get(entity_id) is None:
         try:
             state.set(entity_id, value=default_val, new_attributes=attrs or {})
-        except Exception:
-            pass
+        except Exception as e:
+            log.warning(f"[Basement] Could not create {entity_id}: {e}")
 
 
 def is_booting(grace_seconds=30) -> bool:
@@ -254,8 +254,8 @@ ensure_entity(SPORTS_PAINTED, "on" if safe_state_get(THEATER_MODE) == "sports" e
 try:
     if not safe_state_get(DRAWER_SELECT):
         state.set(DRAWER_SELECT, value="theater")
-except Exception:
-    pass
+except Exception as e:
+    log.warning(f"[Basement] Could not set {DRAWER_SELECT}: {e}")
 
 # The library tab survives HA restarts; the editor always starts closed.
 state.persist(LIBRARY_TAB, default_value=TAB_ALL)
@@ -300,17 +300,11 @@ def set_lighting_mode(new_mode: str, source: str = "manual"):
     else:
         state.set(SOCIAL_SOURCE, value="none")
 
-    try:
-        input_select.select_option(entity_id=LIGHTING_MODE_SELECT, option=new_mode)
-    except Exception:
-        pass
+    safe_service(input_select.select_option, entity_id=LIGHTING_MODE_SELECT, option=new_mode)
     state.set(LIGHTING_MODE_SELECT, value=new_mode)
 
     if new_mode == MODE_SOCIAL:
-        try:
-            switch.turn_off(entity_id=ADAPTIVE_SWITCH)
-        except Exception:
-            pass
+        safe_service(switch.turn_off, entity_id=ADAPTIVE_SWITCH)
 
 
 @state_trigger(LIGHTING_MODE_SELECT)
@@ -325,10 +319,7 @@ def on_lighting_mode_changed(value=None, old_value=None):
         # Picked straight from the select (not via set_lighting_mode): treat as manual
         if safe_state_get(SOCIAL_SOURCE) not in ("manual", "sports"):
             state.set(SOCIAL_SOURCE, value="manual")
-        try:
-            switch.turn_off(entity_id=ADAPTIVE_SWITCH)
-        except Exception:
-            pass
+        safe_service(switch.turn_off, entity_id=ADAPTIVE_SWITCH)
     elif value in (MODE_DAILY, "Movie Mode"):
         state.set(SOCIAL_SOURCE, value="none")
         task.unique(PAINT_TASK)
@@ -469,10 +460,7 @@ def safe_nightly_social_reset():
     CURRENT_PALETTE = "speakeasy"
     _publish_palette_sensor(CURRENT_PALETTE)
 
-    try:
-        switch.turn_on(entity_id=ADAPTIVE_SWITCH)
-    except Exception:
-        pass
+    safe_service(switch.turn_on, entity_id=ADAPTIVE_SWITCH)
 
     if forgotten:
         log.info("[Basement] 4 AM: no stairs motion for 2h+, turning off forgotten lights")
@@ -848,11 +836,7 @@ def on_movie_screen() -> bool:
     """True when the Onn is on and showing an app rather than the home screen."""
     if safe_state_get(ONN_PRO) != "on":
         return False
-    try:
-        activity = safe_state_getattr(ONN_REMOTE, "current_activity")
-        return activity != ONN_HOME_SCREEN
-    except Exception:
-        return True
+    return safe_state_getattr(ONN_REMOTE, "current_activity") != ONN_HOME_SCREEN
 
 
 # The Google TV home screen's package name
@@ -1082,10 +1066,7 @@ def basement_all_off():
     switch.turn_off(entity_id=BIAS_LIGHTS)
 
     # 4. Set state directly so the mode is Daily Driver for next entry
-    try:
-        input_select.select_option(entity_id=LIGHTING_MODE_SELECT, option=MODE_DAILY)
-    except Exception:
-        pass
+    safe_service(input_select.select_option, entity_id=LIGHTING_MODE_SELECT, option=MODE_DAILY)
     state.set(LIGHTING_MODE_SELECT, value=MODE_DAILY)
 
     # 5. Dismiss dashboard active lights chip immediately
@@ -1708,10 +1689,7 @@ def toggle_basement_drawer(drawer: str = "theater"):
     """Dashboard drawer buttons: open the chosen drawer, or close it ('none') if it's open."""
     cur = safe_state_get(DRAWER_SELECT, "theater")
     target = "none" if cur == drawer else drawer
-    try:
-        input_select.select_option(entity_id=DRAWER_SELECT, option=target)
-    except Exception:
-        pass
+    safe_service(input_select.select_option, entity_id=DRAWER_SELECT, option=target)
     # Kept for compatibility with headless test runners:
     state.set(DRAWER_SELECT, value=target)
 
