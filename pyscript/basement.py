@@ -11,6 +11,8 @@
 #   THEATER LIGHTING (Daily Driver) AND CURTAIN CALL
 #   ALL-OFF, THE LIGHTS-ON CHIP, AND THE POWER-CUT SWEEP
 #   PALETTE AND PARTY SERVICES (dashboard buttons)
+#   THEME LIBRARY (the dashboard's Themes pop-up)
+#   EDITOR TOOLS: copy one bulb's color to others, and repeat a pattern
 #   DASHBOARD MODE DRAWER
 #   DASHBOARD DRAWERS AND THEATER MEDIA BUTTONS
 #
