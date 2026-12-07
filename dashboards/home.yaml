@@ -370,7 +370,8 @@ views:
                   {{ 'mdi:train' if state_attr('sensor.septa_commute', 'rider_on_train')
                      else ('mdi:home-account' if is_state('binary_sensor.partner_home', 'on') else 'mdi:map-marker-account') }}
                 icon_color: >-
-                  {{ 'blue' if state_attr('sensor.septa_commute', 'rider_on_train') else 'grey' }}
+                  {{ 'blue' if state_attr('sensor.septa_commute', 'rider_on_train')
+                     else ('green' if is_state('binary_sensor.partner_home', 'on') else 'grey') }}
                 layout: horizontal
                 # A train trip is a long line at half width, so let it wrap.
                 multiline_secondary: true

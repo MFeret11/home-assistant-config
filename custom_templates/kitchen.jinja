@@ -38,7 +38,7 @@
   {%- if wet -%}
     {%- set peak = wet | map(attribute='rain') | max -%}
     {%- set first, last = wet[0], wet[-1] -%}
-    <ha-icon icon="{{ 'mdi:weather-pouring' if peak >= 50 else 'mdi:weather-partly-rainy' }}"></ha-icon> {{ 'Rain likely' if peak >= 50 else 'Chance of rain' }} {{ first.t if first == last else first.t ~ '–' ~ last.t }} · up to {{ peak }}%
+    <ha-icon icon="{{ 'mdi:weather-pouring' if peak >= 50 else 'mdi:weather-partly-rainy' }}"></ha-icon> {{ 'Rain likely' if peak >= 50 else 'Chance of rain' }} {{ first.t if first == last else first.t ~ '–' ~ last.t }}&nbsp;({{ peak }}%)
   {%- endif -%}
 {%- endmacro -%}
 
@@ -160,9 +160,9 @@
 <tr>{% for c in ns.cells %}<td>{{ c.label }}</td>{% endfor %}</tr>
 <tr>{% for c in ns.cells %}<td>{{ wx_icon(cond, now_pop, night) if loop.first else wx_icon(c.h.cond, c.h.rain, c.h.hour >= 18 or c.h.hour < 7) }}</td>{% endfor %}</tr>
 <tr>{% for c in ns.cells %}<td><b>{{ c.temp if c.temp is defined else c.h.temp }}°</b></td>{% endfor %}</tr>
-{#- Rain chance under each time, when any of them is 30% or more. -#}
+{#- Rain chance under each time ("60% rain"), when any of them is 30% or more. -#}
 {%- if ns.cells | map(attribute='h.rain') | max >= 30 %}
-<tr>{% for c in ns.cells %}<td>{% if c.h.rain >= 30 %}<small>{{ c.h.rain }}%</small>{% endif %}</td>{% endfor %}</tr>
+<tr>{% for c in ns.cells %}<td>{% if c.h.rain >= 30 %}<small>{{ c.h.rain }}%&nbsp;rain</small>{% endif %}</td>{% endfor %}</tr>
 {%- endif %}
 </table>
 {% endif %}
