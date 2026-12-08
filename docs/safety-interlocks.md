@@ -41,6 +41,7 @@ Interlocks 1 and 2 run in `pyscript/interlocks.py` (split out of `theater.py` 20
    - Also sweeps bedroom lamps (`light.zigbee_bedroom_lights`, `light.bedroom_lamp_1`, `light.bedroom_light_2`) OFF to prevent mains smart bulbs from burning unattended after a power cut.
    - Sends OFF whatever state HA shows: right after a cut HA can still show a bulb as it was before the outage until the bulb reports in. Runs a second pass `POWER_RESTORE_SECOND_PASS_S` (60 s) later for bulbs still rejoining, checking vacancy again first. Every call goes through `safe_service`, so an offline device (often the receiver, just after a cut) can't stop the rest of the sweep or the notification (2026-12-06).
    - Dispatches a push notification via `notify.ntfy` confirming the swept areas.
+   - Projector and Batocera outlets come back **off** after a power cut: both Power-on behavior settings on the "Batocera and projector" plug are `Off` (set 2026-12-08). With `PreviousValue` the outlet came back on, Direct Power On lit the lamp in an empty room, and the stray-wake guard's CEC `SLEEP` failed six times (2026-12-07 outage, lamp lit ~14 min). `_wake_projector()` already switches mains on when they're off, so the next session starts normally.
 5. **HDHomeRun Dual-Tuner Preemption Guard (`ensure_hdhomerun_tuner_available`)**:
    - Protects against broadcast lockout when family members stream live TV remotely over Tailscale / xTeVe (`100.82.195.2`).
    - Real-time monitoring across `sensor.tuner0` and `sensor.tuner1`.

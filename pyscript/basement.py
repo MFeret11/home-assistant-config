@@ -157,8 +157,11 @@ WALKOUT_CONFIRM_S = 20
 # Door opened this recently, then bottom-stairs motion, then the close: that is a group
 # coming down (the first person trips the sensor before the last one shuts the door).
 ENTRY_FOLLOW_WINDOW_S = 180
-# Paused / pre-show glow on the theater dimmer. The cans barely show at 3%; 6% reads as a faint glow (2026-11-21).
-GLOW_PCT = 6
+# The theater dimmer's cans don't visibly light below this level (2026-12-08), so
+# nothing should leave the dimmer on under it. dimmer_floor() lifts it when something does.
+DIMMER_MIN_PCT = 8
+# Paused / pre-show glow on the theater dimmer: a faint glow, at the lowest visible level.
+GLOW_PCT = DIMMER_MIN_PCT
 # 4 AM reset: turn a forgotten room off if the stairs have seen no motion for this long.
 NIGHTLY_IDLE_OFF_S = 7200
 # Daily Driver: lights off once the mmWave and the stairs have both been quiet this long.
@@ -1099,6 +1102,24 @@ def toggle_all_basement_lights():
     else:
         set_lighting_mode(MODE_DAILY)
         light.turn_on(entity_id=MASTER_ZIGBEE_GROUP)
+
+
+# Brightness attribute runs 0-255; this is DIMMER_MIN_PCT on that scale, rounded up.
+DIMMER_MIN_BRIGHTNESS = -(-DIMMER_MIN_PCT * 255 // 100)
+# How long the dimmer must sit too low before dimmer_floor() lifts it, so a fade
+# on or off (up to 5 s) passes through the low levels without being caught.
+DIMMER_FLOOR_HOLD_S = 6
+
+
+@state_trigger(
+    f"{THEATER_DIMMER} == 'on' and int({THEATER_DIMMER}.brightness or 0) < {DIMMER_MIN_BRIGHTNESS}",
+    state_hold=DIMMER_FLOOR_HOLD_S,
+)
+def dimmer_floor(**kwargs):
+    """The dimmer is on but too low to see (the slider, Adaptive Lighting or a scene put it
+    there): lift it to DIMMER_MIN_PCT so "on" always looks on."""
+    log.info(f"[Basement] Theater dimmer on below {DIMMER_MIN_PCT}%; lifting it to {DIMMER_MIN_PCT}%.")
+    safe_service(light.turn_on, entity_id=THEATER_DIMMER, brightness_pct=DIMMER_MIN_PCT, transition=1)
 
 
 @time_trigger("startup")
