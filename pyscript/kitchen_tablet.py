@@ -27,9 +27,14 @@
 # Screen: while any WAKE_WINDOWS sensor is on (mornings: 6-9 AM on weekdays,
 # 8-11 AM on weekends; evenings: 4-8 PM every
 # day, or earlier once the commuter leaves work and the train-home card
-# shows), the screen is turned on and held on through the Companion app. When
-# they all end, keep-screen-on is cleared and Android's normal screen timeout
-# turns the screen off, so it is dark for the rest of the day and overnight.
+# shows), the screen is turned on and its timeout set to never. When they all
+# end, the timeout is set back to SCREEN_TIMEOUT_IDLE_MS, so the screen goes
+# dark a minute after the last touch and stays dark for the rest of the day
+# and overnight. A touch, or the charger switching, lights it only for that
+# minute. (The old keep_screen_on release woke the screen at every window end,
+# and the tablet's own timeout was "never", so it never went dark; 2026-12-11.)
+# Setting the timeout needs the Companion app's "Modify system settings"
+# permission; sensor.big_tablet_screen_off_timeout shows the value it holds.
 # It is also released while both of us are away (binary_sensor.anyone_home),
 # and held again if one of us gets home while a window is still open.
 
@@ -42,6 +47,8 @@ CHARGE_OFF_PCT = 80
 LOW_CHARGE_PCT = 25  # charge at any hour from here (one screen wake)
 LOW_ALERT_PCT = 15
 TABLET_NOTIFY = "mobile_app_big_tablet"
+SCREEN_TIMEOUT_HELD_MS = 2147483647  # Android's "never"
+SCREEN_TIMEOUT_IDLE_MS = 60 * 1000   # outside a window: dark a minute after the last touch
 WAKE_WINDOWS = [
     "binary_sensor.kitchen_morning_wake",
     "binary_sensor.kitchen_evening_wake",
@@ -139,11 +146,17 @@ def kitchen_tablet_sensor_lost():
     )
 
 
-def _screen_command(keep_on):
-    # Any command value other than keep_screen_on resets the app's keep-screen-on flag.
+def _screen_command(hold_on):
+    # Hold: timeout to never, then wake the screen. Release: only shorten the
+    # timeout, which lets the screen go dark without waking it first.
+    # The plain command_screen_on also clears any keep_screen_on flag left
+    # from the old way of holding the screen.
+    timeout = SCREEN_TIMEOUT_HELD_MS if hold_on else SCREEN_TIMEOUT_IDLE_MS
     try:
-        service.call("notify", TABLET_NOTIFY, message="command_screen_on",
-                     data={"command": "keep_screen_on" if keep_on else "default"})
+        service.call("notify", TABLET_NOTIFY, message="command_screen_off_timeout",
+                     data={"command": timeout})
+        if hold_on:
+            service.call("notify", TABLET_NOTIFY, message="command_screen_on")
     except Exception as e:
         log.warning(f"kitchen_tablet: screen command failed: {e}")
 
@@ -171,8 +184,9 @@ def _sync_screen():
     # begins; a second keep-on command then turned the screen off (2026-11-06).
     if want == _screen_held:
         return
-    if want or _screen_held:
-        _screen_command(want)
+    # Also sent on the first check after a reload, so the timeout is right
+    # even if HA restarted mid-window. Releasing doesn't wake the screen.
+    _screen_command(want)
     _screen_held = want
 
 
