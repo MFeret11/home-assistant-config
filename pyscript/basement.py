@@ -154,6 +154,12 @@ EXIT_WINDOW_S = 25
 # After a walk-out door close, wait this long and cancel the shutoff if anyone is still downstairs.
 # The bottom-stairs sensor clears within ~7-11s, so someone left near the stairs re-trips it in this window.
 WALKOUT_CONFIRM_S = 20
+# The mmWave sensors hold "on" for their own 60 s timeout after someone leaves their
+# range, so right after a walk-out they often still read occupied (the bar one held
+# 1.5 min on 2026-12-11). Wait up to this long for both to clear before giving up on
+# the walk-out; someone sitting still keeps them on. Polled every WALKOUT_MMWAVE_POLL_S.
+WALKOUT_MMWAVE_WAIT_S = 180
+WALKOUT_MMWAVE_POLL_S = 5
 # Door opened this recently, then bottom-stairs motion, then the close: that is a group
 # coming down (the first person trips the sensor before the last one shuts the door).
 ENTRY_FOLLOW_WINDOW_S = 180
@@ -778,8 +784,16 @@ def stair_door_closed(old_value=None):
         log.info("[Basement] Walk-out cancelled: activity downstairs after the door closed")
         return
     # Someone sitting still never trips the stairs sensor, but the mmWave sees them.
-    # If it is still holding from the person who left, the mmWave vacancy check
-    # below turns the lights off once the room goes quiet.
+    # It may also still be holding from the person who just left, so give it
+    # WALKOUT_MMWAVE_WAIT_S to clear. Before 2026-12-11 this cancelled at once, and
+    # the lights stayed on for the full 15-minute vacancy timer after most walk-outs.
+    waited = 0
+    while _mmwave_occupied() and waited < WALKOUT_MMWAVE_WAIT_S:
+        task.sleep(WALKOUT_MMWAVE_POLL_S)
+        waited += WALKOUT_MMWAVE_POLL_S
+        if LAST_MOTION_BOTTOM_TS > close_ts or LAST_DOOR_OPEN_TS > close_ts:
+            log.info("[Basement] Walk-out cancelled: activity downstairs after the door closed")
+            return
     if _mmwave_occupied():
         log.info("[Basement] Walk-out cancelled: mmWave still sees someone downstairs")
         return

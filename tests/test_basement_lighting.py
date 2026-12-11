@@ -962,6 +962,64 @@ def test_walkout_cancelled_when_mmwave_sees_someone():
     print("  ✓ [Temporal] test_walkout_cancelled_when_mmwave_sees_someone PASSED")
 
 
+def test_walkout_waits_for_lingering_mmwave():
+    """The mmWave still holds 'on' for the person who just left, then clears: lights off
+    then, not 15 minutes later (2026-12-11)."""
+    import time
+    setup_clean_environment()
+    state.set("binary_sensor.mmwave_sensor_bar", "on")
+    orig_time = time.time
+    sleeps = []
+
+    def mmwave_times_out(seconds):
+        sleeps.append(seconds)
+        if len(sleeps) == 6:  # confirm wait + 5 polls (~25 s): the sensor's own timeout runs out
+            state.set("binary_sensor.mmwave_sensor_bar", "off")
+
+    try:
+        time.time = lambda: 5000.0
+        basement.LAST_MOTION_BOTTOM_TS = 4990.0
+        basement.DIRECTION_OF_TRAVEL = "up"
+        mock_task.sleep_hook = mmwave_times_out
+        spy.clear()
+        basement.stair_door_closed("on")
+    finally:
+        time.time = orig_time
+        mock_task.sleep_hook = None
+    assert spy.was_called("light", "turn_off", "light.zigbee_basement_lights"), \
+        "FAIL: Walk-out gave up while the mmWave was only holding its timeout!"
+    print("  ✓ [Temporal] test_walkout_waits_for_lingering_mmwave PASSED")
+
+
+def test_walkout_mmwave_wait_cancelled_by_stairs_motion():
+    """While waiting on the mmWave, someone comes back down: no shutoff."""
+    import time
+    setup_clean_environment()
+    state.set("binary_sensor.mmwave_sensor_bar", "on")
+    orig_time = time.time
+    sleeps = []
+
+    def someone_returns(seconds):
+        sleeps.append(seconds)
+        if len(sleeps) == 3:
+            basement.LAST_MOTION_BOTTOM_TS = 5100.0
+            state.set("binary_sensor.mmwave_sensor_bar", "off")
+
+    try:
+        time.time = lambda: 5000.0
+        basement.LAST_MOTION_BOTTOM_TS = 4990.0
+        basement.DIRECTION_OF_TRAVEL = "up"
+        mock_task.sleep_hook = someone_returns
+        spy.clear()
+        basement.stair_door_closed("on")
+    finally:
+        time.time = orig_time
+        mock_task.sleep_hook = None
+    assert not spy.was_called("light", "turn_off", "light.zigbee_basement_lights"), \
+        "FAIL: Walk-out ignored someone coming back down during the mmWave wait!"
+    print("  ✓ [Temporal] test_walkout_mmwave_wait_cancelled_by_stairs_motion PASSED")
+
+
 def test_walkout_ignores_unavailable_mmwave():
     """A dead mmWave sensor must not block the normal walk-out shutoff."""
     setup_clean_environment()
