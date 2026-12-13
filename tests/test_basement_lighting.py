@@ -1551,5 +1551,34 @@ def test_curtain_call_waits_for_fade_before_adaptive_lighting():
     print("  ✓ [Core] test_curtain_call_waits_for_fade_before_adaptive_lighting PASSED")
 
 
+def test_curtain_call_door_close_with_people_still_there_keeps_lights():
+    """2026-12-13 4:00 AM: a door swinging shut during curtain call turned every light
+    off while the mmWave still saw people downstairs."""
+    setup_clean_environment()
+    state.set("pyscript.curtain_call_active", "on")
+    state.set("binary_sensor.theater_mmwave_sensor", "on")
+    state.set("binary_sensor.basement_stairs_door_sensor", "off")
+    basement.stair_door_closed(old_value="on")
+    assert not spy.was_called("light", "turn_off", "light.zigbee_basement_lights"), "FAIL: lights cut with people still there!"
+    assert state.get("pyscript.curtain_call_active") == "on", "FAIL: curtain call ended with people still there!"
+    print("  ✓ [Core] test_curtain_call_door_close_with_people_still_there_keeps_lights PASSED")
+
+
+def test_theater_back_on_ends_curtain_call():
+    """2026-12-13 3:59 AM: the theater was turned back on from the remote during curtain
+    call; the new session must own the lights again."""
+    setup_clean_environment()
+    state.set("pyscript.curtain_call_active", "on")
+    state.set("media_player.theater_receiver", "on")
+    state.set("binary_sensor.theater_in_use", "on")
+    state.set("sensor.theater_mode", "movie")
+    state.set("media_player.theater_onn_pro_adb", "playing")
+    basement.theater_lighting_sync(var_name="sensor.theater_mode", value="movie", old_value="off")
+    mock_task.run_deferred_tasks()
+    assert state.get("pyscript.curtain_call_active") == "off", "FAIL: curtain call kept running into a new session!"
+    assert spy.was_called("light", "turn_off", "light.theater_dimmer"), "FAIL: new session didn't take the lights!"
+    print("  ✓ [Core] test_theater_back_on_ends_curtain_call PASSED")
+
+
 if __name__ == "__main__":
     run_tests(globals(), "Basement lighting")

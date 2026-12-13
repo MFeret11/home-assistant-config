@@ -826,16 +826,21 @@ def _recent_bottom_stairs_motion() -> bool:
 @state_trigger(f"{DOOR_SENSOR} == 'off'")
 def stair_door_closed(old_value=None):
     """The basement door closed. During curtain call: everything off (people walked
-    out). In Daily Driver, a close right after someone walked up is a walk-out: wait
+    out), unless the mmWave still sees someone. In Daily Driver, a close right after someone walked up is a walk-out: wait
     WALKOUT_CONFIRM_S, then turn the lights off unless motion, the door or the mmWave
     shows someone is still downstairs."""
     global DIRECTION_OF_TRAVEL
     if is_booting() or old_value != "on" or is_presence_locked():
         return
 
-    # 1. Curtain Call walkout: immediate room shutdown
+    # 1. Curtain Call walkout: room off, unless the mmWave still sees someone (they
+    #    stay, and curtain call's own timer handles the lights). 2026-12-13: a door
+    #    swinging shut at 4 AM turned every light off on people still watching.
     if safe_state_get(CURTAIN_CALL) == "on":
         task.sleep(1.5)
+        if _mmwave_occupied():
+            log.info("[Basement] Door closed during curtain call, but the mmWave sees someone; lights stay up.")
+            return
         state.set(CURTAIN_CALL, value="off")
         DIRECTION_OF_TRAVEL = "none"
         basement_all_off()
@@ -1012,6 +1017,20 @@ def theater_lighting_sync(var_name=None, value=None, old_value=None):
     # lights (each blip used to flash the 3% glow mid-movie).
     if var_name == ONN_ADB and (_adb_blip(value) or (_adb_blip(old_value) and value == LAST_ADB_STATE)):
         return
+    # The theater came back on during curtain call (the remote, not a dashboard play
+    # button, which ends curtain call itself): the new session owns the lights again.
+    # 2026-12-13: a movie restarted at 3:59 AM was still under curtain call, so a door
+    # close a minute later turned every light off on the people watching.
+    if (
+        var_name == THEATER_MODE
+        and old_value == "off"
+        and value in ["movie", "game", "music", "sports"]
+        and safe_state_get(CURTAIN_CALL) == "on"
+        and safe_state_get(RECEIVER) == "on"
+    ):
+        log.info("[Basement] Theater back on during curtain call; ending curtain call.")
+        task.unique("curtain_call_timeout")  # stop its house-lights timer
+        state.set(CURTAIN_CALL, value="off")
     if is_booting() or safe_state_get(CURTAIN_CALL) == "on" or BLACKOUT_IN_PROGRESS:
         return
 
