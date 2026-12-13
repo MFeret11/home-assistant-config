@@ -1132,6 +1132,8 @@ def _theater_glow():
 # House lights after a session: this long at least, and then until nobody is seen.
 CURTAIN_CALL_S = 600
 CURTAIN_HOLD_CHECK_S = 60
+# ...and then only once the mmWave has seen nobody for this long without a break.
+CURTAIN_EMPTY_S = 300
 # The house lights' fade out at the end, and a margin for the bulbs to report off.
 CURTAIN_FADE_S = 4
 CURTAIN_FADE_SETTLE_S = 3
@@ -1140,8 +1142,8 @@ CURTAIN_FADE_SETTLE_S = 3
 @state_trigger(f"{CURTAIN_CALL} == 'on'")
 def handle_curtain_call_lighting():
     """House lights for people leaving: 20% warm white on the dimmer, the stairs and (in
-    Daily Driver) the room. They stay up for CURTAIN_CALL_S, and after that for as long as
-    the mmWave sees someone; then they go off and Adaptive Lighting comes back on. The door
+    Daily Driver) the room. They stay up for CURTAIN_CALL_S, and after that until the mmWave
+    has seen nobody for CURTAIN_EMPTY_S; then they go off and Adaptive Lighting comes back on. The door
     closing ends it early (stair_door_closed). Adaptive Lighting stays off meanwhile: at
     night it pulled these lights down to a level the cans can't show (2026-11-14)."""
     if safe_state_get(ADAPTIVE_SWITCH) == "on":
@@ -1155,9 +1157,14 @@ def handle_curtain_call_lighting():
 
     task.unique("curtain_call_timeout")
     task.sleep(CURTAIN_CALL_S)
-    # Still people downstairs (staying to talk): keep the house lights up.
-    while safe_state_get(CURTAIN_CALL) == "on" and _mmwave_occupied():
-        task.sleep(CURTAIN_HOLD_CHECK_S)
+    # Keep the house lights up until the mmWave has seen nobody for CURTAIN_EMPTY_S
+    # straight. One clear check isn't enough: people sitting still drop out for half a
+    # minute, and a check landing in that gap cut the lights on them (2026-12-13, 4:28 AM).
+    empty_for_s = 0
+    while safe_state_get(CURTAIN_CALL) == "on" and empty_for_s < CURTAIN_EMPTY_S:
+        empty_for_s = 0 if _mmwave_occupied() else empty_for_s + CURTAIN_HOLD_CHECK_S
+        if empty_for_s < CURTAIN_EMPTY_S:
+            task.sleep(CURTAIN_HOLD_CHECK_S)
 
     if safe_state_get(CURTAIN_CALL) == "on":
         state.set(CURTAIN_CALL, value="off")

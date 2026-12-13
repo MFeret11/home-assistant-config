@@ -684,26 +684,37 @@ def test_curtain_call_keeps_house_lights_from_adaptive_lighting():
 
 
 def test_curtain_call_holds_lights_while_someone_is_there():
-    """People staying to talk after the movie keep the house lights past 10 minutes;
-    they go off once the mmWave stops seeing anyone."""
+    """People staying after the movie keep the house lights past 10 minutes. A short
+    mmWave dropout (people sitting still, 2026-12-13 4:28 AM) doesn't end it; the lights
+    go off only once the mmWave has seen nobody for CURTAIN_EMPTY_S straight."""
     setup_clean_environment()
     state.set("pyscript.curtain_call_active", "on")
     state.set("binary_sensor.theater_mmwave_sensor", "on")
     sleeps = []
+    # mmWave seen after each sleep: the 10-minute window, then two checks with people,
+    # one 30-second dropout, one more with people, then the room empties for good.
+    after_sleep = ["on", "on", "off", "on"]
 
     def hook(seconds):
         sleeps.append(seconds)
-        if len(sleeps) == 4:  # 10-minute window, then three minutes of people still there
+        n = len(sleeps)
+        if n <= len(after_sleep):
             assert not spy.was_called("light", "turn_off", "light.theater_dimmer"), \
-                "FAIL: House lights went off with someone still downstairs!"
+                f"FAIL: House lights went off with someone still downstairs (check {n})!"
+            state.set("binary_sensor.theater_mmwave_sensor", after_sleep[n - 1])
+        else:
             state.set("binary_sensor.theater_mmwave_sensor", "off")
     mock_task.sleep_hook = hook
 
     basement.handle_curtain_call_lighting()
     assert sleeps[0] == basement.CURTAIN_CALL_S, "FAIL: House-lights window changed!"
-    # The 5th sleep is the wait for the fade-out before Adaptive Lighting comes back on.
-    assert len(sleeps) == 5 and sleeps[4] == basement.CURTAIN_FADE_S + basement.CURTAIN_FADE_SETTLE_S, \
-        f"FAIL: expected the hold to run until the room emptied, then the fade wait, got {sleeps}"
+    holds = sleeps[1:-1]
+    assert all(s == basement.CURTAIN_HOLD_CHECK_S for s in holds), f"FAIL: odd hold sleeps {sleeps}"
+    # The last sleep is the wait for the fade-out before Adaptive Lighting comes back on.
+    assert sleeps[-1] == basement.CURTAIN_FADE_S + basement.CURTAIN_FADE_SETTLE_S, f"FAIL: no fade wait: {sleeps}"
+    empty_checks = basement.CURTAIN_EMPTY_S // basement.CURTAIN_HOLD_CHECK_S
+    assert len(holds) == len(after_sleep) - 1 + empty_checks, \
+        f"FAIL: expected the room to be empty {basement.CURTAIN_EMPTY_S}s straight first, got {sleeps}"
     assert spy.was_called("light", "turn_off", "light.theater_dimmer"), "FAIL: Lights not off once the room emptied!"
     assert state.get("pyscript.curtain_call_active") == "off", "FAIL: Curtain call not ended!"
     print("  ✓ [CurtainCall] test_curtain_call_holds_lights_while_someone_is_there PASSED")
