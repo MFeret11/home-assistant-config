@@ -175,6 +175,14 @@ MMWAVE_VACANCY_S = 900
 # Game day stairs: off this long after the game paint, motion or a door open, once the stairs are quiet.
 STAIR_SPORTS_HOLD_S = 300
 BLACKOUT_IN_PROGRESS = False
+# HAND OVERRIDES: a light someone changes by hand during a theater session (dashboard,
+# app, the dimmer's paddle, the plug's button) is left alone by the theater sync until the
+# session ends. The list is an entity attribute, so a pyscript reload keeps it.
+HAND_HELD_LIGHTS = "pyscript.theater_lights_held_by_hand"
+# A change this soon after our own command, to the state we asked for, is ours: the
+# longest fade (5 s) plus Zigbee/Matter reporting lag.
+OWN_CHANGE_WINDOW_S = 8
+LAST_COMMAND = {}  # entity -> (state we asked for, time we asked)
 # "on" once team green is painted for this sports session; after that, lights turned
 # off by hand or a palette pick are left alone. An entity, not a global, so a pyscript
 # reload mid-game doesn't forget and repaint.
@@ -215,6 +223,7 @@ def _team_green_on(brightness_pct, transition, rgb=None, stair=None):
         rgb, stair = _team_colors()
     if safe_state_get(STAIRLIGHTS) == "on":
         light.turn_on(entity_id=STAIRLIGHTS, brightness_pct=brightness_pct, transition=transition, **stair)
+    _note_command(MASTER_ZIGBEE_GROUP, "on")
     light.turn_on(entity_id=MASTER_ZIGBEE_GROUP, rgb_color=rgb, brightness_pct=brightness_pct, transition=transition)
 
 
@@ -256,10 +265,90 @@ def _theater_active() -> bool:
     return safe_state_get(THEATER_IN_USE) == "on" or safe_state_get(THEATER_MODE) in ["movie", "game", "music", "sports"]
 
 
+def _note_command(entities, wanted: str):
+    """Remember that we are about to set these lights to `wanted` ("on" or "off"), so
+    the change that follows isn't taken for a hand change."""
+    for entity in entities if isinstance(entities, list) else [entities]:
+        LAST_COMMAND[entity] = (wanted, time.time())
+
+
+def _hand_held() -> list:
+    """Lights changed by hand this theater session."""
+    return list(safe_state_getattr(HAND_HELD_LIGHTS, "entities") or [])
+
+
+def _set_hand_held(entities: list):
+    state.set(HAND_HELD_LIGHTS, value=str(len(entities)), new_attributes={
+        "friendly_name": "Theater lights held by hand",
+        "entities": entities,
+    })
+
+
+def _clear_hand_held():
+    """Session over: the next session's lights follow the theater again."""
+    if _hand_held():
+        _set_hand_held([])
+
+
+def _not_held(entities: list) -> list:
+    held = _hand_held()
+    return [e for e in entities if e not in held]
+
+
+def _bias_on():
+    """Theater bias lights on, unless they're held by hand."""
+    if BIAS_LIGHTS in _hand_held():
+        return
+    _note_command(BIAS_LIGHTS, "on")
+    switch.turn_on(entity_id=BIAS_LIGHTS)
+
+
+def _bias_off():
+    """Bias lights off (our own command, so it isn't taken for a hand change)."""
+    _note_command(BIAS_LIGHTS, "off")
+    safe_service(switch.turn_off, entity_id=BIAS_LIGHTS)
+
+
+def _theater_lights_off(entities: list):
+    """Turn these lights off for the theater, skipping any held by hand. Sent even if
+    they already show off, as a resend for a missed Zigbee command."""
+    targets = _not_held(entities)
+    if targets:
+        _note_command(targets, "off")
+        light.turn_off(entity_id=targets, transition=2)
+
+
+# Watched for hand changes: the dimmer (on/off and level), the room lights and the bias
+# lights. The stairs are left out: motion runs them.
+@state_trigger(f"{THEATER_DIMMER}, {THEATER_DIMMER}.brightness, {MASTER_ZIGBEE_GROUP}, {BIAS_LIGHTS}")
+def theater_light_changed_by_hand(var_name=None, value=None, old_value=None):
+    """During a theater session, a watched light changed and it wasn't us: hold it by
+    hand, so the theater sync leaves it alone until the session ends."""
+    if not _theater_active() or safe_state_get(CURTAIN_CALL) == "on" or BLACKOUT_IN_PROGRESS or is_booting():
+        return
+    brightness_change = var_name == f"{THEATER_DIMMER}.brightness"
+    entity = THEATER_DIMMER if brightness_change else var_name
+    now_state = safe_state_get(entity)
+    if now_state not in ("on", "off"):
+        return  # unavailable (power cut at the mains) isn't a hand change
+    if not brightness_change and (old_value not in ("on", "off") or value == old_value):
+        return
+    if brightness_change and now_state != "on":
+        return
+    wanted, asked_at = LAST_COMMAND.get(entity, ("", 0.0))
+    if now_state == wanted and time.time() - asked_at < OWN_CHANGE_WINDOW_S:
+        return  # our own command landing
+    held = _hand_held()
+    if entity not in held:
+        log.info(f"[Basement] {entity} changed by hand during the theater session; leaving it alone until the session ends.")
+        _set_hand_held(held + [entity])
+
+
 # Ensure tracking entities exist safely on startup
 ensure_entity(CURTAIN_CALL, "off")
 ensure_entity(LIGHTS_ACTIVE_SENSOR, "off")
 ensure_entity(MODE_EXPANDED, "off")
+ensure_entity(HAND_HELD_LIGHTS, "0")
 # Created on first load only; a reload keeps it. Mid-game first load = already painted.
 ensure_entity(SPORTS_PAINTED, "on" if safe_state_get(THEATER_MODE) == "sports" else "off")
 try:
@@ -648,6 +737,7 @@ def motion_at_foot_of_stairs(old_value=None):
         return
 
     if stair_state == "on":
+        _note_command([THEATER_DIMMER, MASTER_ZIGBEE_GROUP], "on")
         _turn_on_circadian_direct(THEATER_DIMMER, transition=1)
         _turn_on_circadian_direct(MASTER_ZIGBEE_GROUP, transition=2)
         safe_service(
@@ -713,9 +803,10 @@ def _stairs_off_for_theater():
 
 def _room_lights_off(transition):
     """Theater dimmer, room lights and stairs off, and the bias lights if they're on."""
+    _note_command([THEATER_DIMMER, MASTER_ZIGBEE_GROUP], "off")
     light.turn_off(entity_id=[THEATER_DIMMER, MASTER_ZIGBEE_GROUP, STAIRLIGHTS], transition=transition)
     if safe_state_get(BIAS_LIGHTS) == "on":
-        switch.turn_off(entity_id=BIAS_LIGHTS)
+        _bias_off()
 
 
 def _mmwave_occupied() -> bool:
@@ -950,6 +1041,7 @@ def theater_lighting_sync(var_name=None, value=None, old_value=None):
         return
     if not in_use or mode == "off":
         _resume_adaptive_after_theater()
+        _clear_hand_held()
         return
 
     # Adaptive Lighting would grab the dimmer on turn_on (3% glow came up at AL's 30%)
@@ -958,9 +1050,9 @@ def theater_lighting_sync(var_name=None, value=None, old_value=None):
 
     # Music: always full dark + bias, no glow state, no pause nuance
     if mode == "music":
-        light.turn_off(entity_id=[THEATER_DIMMER, MASTER_ZIGBEE_GROUP], transition=2)
+        _theater_lights_off([THEATER_DIMMER, MASTER_ZIGBEE_GROUP])
         _stairs_off_for_theater()
-        switch.turn_on(entity_id=BIAS_LIGHTS)
+        _bias_on()
         return
 
     # Is a movie/game actively playing right now?
@@ -979,9 +1071,9 @@ def theater_lighting_sync(var_name=None, value=None, old_value=None):
 
     # SHOWTIME: active playback -> full blackout, bias on
     if actively_playing:
-        light.turn_off(entity_id=[THEATER_DIMMER, MASTER_ZIGBEE_GROUP], transition=2)
+        _theater_lights_off([THEATER_DIMMER, MASTER_ZIGBEE_GROUP])
         _stairs_off_for_theater()
-        switch.turn_on(entity_id=BIAS_LIGHTS)
+        _bias_on()
         return
 
     # INTERMISSION: paused mid-movie -> confirm it holds, then subtle glow
@@ -989,21 +1081,29 @@ def theater_lighting_sync(var_name=None, value=None, old_value=None):
         task.sleep(4.0)
         if get_media_state() == "paused" and get_lighting_mode() != MODE_SOCIAL:
             _theater_glow()
-            light.turn_off(entity_id=MASTER_ZIGBEE_GROUP, transition=2)
+            _theater_lights_off([MASTER_ZIGBEE_GROUP])
             _stairs_off_for_theater()
-            switch.turn_on(entity_id=BIAS_LIGHTS)
+            _bias_on()
         return
 
     # PRE-SHOW, MENUS, IDLE (game not yet playing): subtle glow, whole basement dark
     _theater_glow()
-    light.turn_off(entity_id=MASTER_ZIGBEE_GROUP, transition=2)
+    _theater_lights_off([MASTER_ZIGBEE_GROUP])
     _stairs_off_for_theater()
-    switch.turn_on(entity_id=BIAS_LIGHTS)
+    _bias_on()
 
 
 def _theater_glow():
     """Dimmer glow at GLOW_PCT. From off, skip the fade: the Leviton (Matter) dimmer would start
-    at its last level (often 100% from daytime use) and visibly fade down from there."""
+    at its last level (often 100% from daytime use) and visibly fade down from there.
+    Skipped if the dimmer is held by hand or already glowing."""
+    if THEATER_DIMMER in _hand_held():
+        return
+    glowing = safe_state_get(THEATER_DIMMER) == "on" and abs(
+        int(safe_state_getattr(THEATER_DIMMER, "brightness") or 0) - DIMMER_MIN_BRIGHTNESS) <= 3
+    if glowing:
+        return
+    _note_command(THEATER_DIMMER, "on")
     if safe_state_get(THEATER_DIMMER) == "on":
         light.turn_on(entity_id=THEATER_DIMMER, brightness_pct=GLOW_PCT, transition=2)
     else:
@@ -1013,6 +1113,9 @@ def _theater_glow():
 # House lights after a session: this long at least, and then until nobody is seen.
 CURTAIN_CALL_S = 600
 CURTAIN_HOLD_CHECK_S = 60
+# The house lights' fade out at the end, and a margin for the bulbs to report off.
+CURTAIN_FADE_S = 4
+CURTAIN_FADE_SETTLE_S = 3
 
 
 @state_trigger(f"{CURTAIN_CALL} == 'on'")
@@ -1026,7 +1129,7 @@ def handle_curtain_call_lighting():
         switch.turn_off(entity_id=ADAPTIVE_SWITCH)
     light.turn_on(entity_id=THEATER_DIMMER, brightness_pct=20, transition=5)
     light.turn_on(entity_id=STAIRLIGHTS, brightness_pct=20, color_temp_kelvin=2700, transition=5)
-    switch.turn_off(entity_id=BIAS_LIGHTS)
+    _bias_off()
 
     if get_lighting_mode() != MODE_SOCIAL:
         light.turn_on(entity_id=MASTER_ZIGBEE_GROUP, brightness_pct=20, color_temp_kelvin=2700, transition=5)
@@ -1040,7 +1143,10 @@ def handle_curtain_call_lighting():
     if safe_state_get(CURTAIN_CALL) == "on":
         state.set(CURTAIN_CALL, value="off")
         set_lighting_mode(MODE_DAILY)
-        light.turn_off(entity_id=[THEATER_DIMMER, MASTER_ZIGBEE_GROUP, STAIRLIGHTS], transition=4)
+        light.turn_off(entity_id=[THEATER_DIMMER, MASTER_ZIGBEE_GROUP, STAIRLIGHTS], transition=CURTAIN_FADE_S)
+        # Adaptive Lighting back on only once the fade is done: turned on mid-fade, it
+        # saw the lights still on and brought them back up (2026-12-13, 4:28 AM).
+        task.sleep(CURTAIN_FADE_S + CURTAIN_FADE_SETTLE_S)
         safe_service(switch.turn_on, entity_id=ADAPTIVE_SWITCH)
 
 
@@ -1082,7 +1188,7 @@ def basement_all_off():
         "light.zigbee_lounge_lights_3",
     ]
     light.turn_off(entity_id=all_targets, transition=0)
-    switch.turn_off(entity_id=BIAS_LIGHTS)
+    _bias_off()
 
     # 4. Set state directly so the mode is Daily Driver for next entry
     safe_service(input_select.select_option, entity_id=LIGHTING_MODE_SELECT, option=MODE_DAILY)
@@ -1102,7 +1208,7 @@ def basement_all_off():
     # Confirmation cut to eliminate any Zigbee mesh dropouts or lingering dimmer ramp
     task.sleep(0.4)
     light.turn_off(entity_id=all_targets, transition=0)
-    switch.turn_off(entity_id=BIAS_LIGHTS)
+    _bias_off()
     BLACKOUT_IN_PROGRESS = False
 
 
@@ -1133,6 +1239,7 @@ def dimmer_floor(**kwargs):
     """The dimmer is on but too low to see (the slider, Adaptive Lighting or a scene put it
     there): lift it to DIMMER_MIN_PCT so "on" always looks on."""
     log.info(f"[Basement] Theater dimmer on below {DIMMER_MIN_PCT}%; lifting it to {DIMMER_MIN_PCT}%.")
+    _note_command(THEATER_DIMMER, "on")
     safe_service(light.turn_on, entity_id=THEATER_DIMMER, brightness_pct=DIMMER_MIN_PCT, transition=1)
 
 
@@ -1246,7 +1353,7 @@ def post_power_restoration_sweep():
         if _basement_vacant_for_sweep():
             log.warning(f"[PowerRestore] Basement vacant after a power cut. Sweeping lights off (pass {sweep_pass + 1}/2).")
             safe_service(light.turn_off, entity_id=BASEMENT_SWEEP_LIGHTS, transition=2)
-            safe_service(switch.turn_off, entity_id=BIAS_LIGHTS)
+            _bias_off()
             if safe_state_get(RECEIVER_ZONE_2) == "on":
                 safe_service(media_player.turn_off, entity_id=RECEIVER_ZONE_2)
             if "Basement" not in swept_areas:

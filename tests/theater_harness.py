@@ -259,6 +259,7 @@ def setup_clean_environment():
     basement.DIRECTION_OF_TRAVEL = "none"
     basement.LAST_DOOR_OPEN_TS = 0.0
     basement.LAST_MOTION_BOTTOM_TS = 0.0
+    basement.LAST_COMMAND.clear()
     basement.LAST_MOTION_CLEAR_TS = 0.0
     basement.LAST_MOTION_SEEN_TS = 0.0
     state.set("pyscript.basement_sports_painted", "off")

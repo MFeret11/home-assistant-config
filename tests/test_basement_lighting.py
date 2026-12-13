@@ -701,7 +701,9 @@ def test_curtain_call_holds_lights_while_someone_is_there():
 
     basement.handle_curtain_call_lighting()
     assert sleeps[0] == basement.CURTAIN_CALL_S, "FAIL: House-lights window changed!"
-    assert len(sleeps) == 4, f"FAIL: expected the hold to run until the room emptied, got {sleeps}"
+    # The 5th sleep is the wait for the fade-out before Adaptive Lighting comes back on.
+    assert len(sleeps) == 5 and sleeps[4] == basement.CURTAIN_FADE_S + basement.CURTAIN_FADE_SETTLE_S, \
+        f"FAIL: expected the hold to run until the room emptied, then the fade wait, got {sleeps}"
     assert spy.was_called("light", "turn_off", "light.theater_dimmer"), "FAIL: Lights not off once the room emptied!"
     assert state.get("pyscript.curtain_call_active") == "off", "FAIL: Curtain call not ended!"
     print("  ✓ [CurtainCall] test_curtain_call_holds_lights_while_someone_is_there PASSED")
@@ -1461,6 +1463,92 @@ def test_social_door_leaves_lit_stairs_alone():
     assert call and call["kwargs"]["entity_id"] == "light.stairlights", "FAIL: Off stairs not lit on door open!"
     assert call["kwargs"]["hs_color"] == [300, 95]
     print("  ✓ [Palettes] test_social_door_leaves_lit_stairs_alone PASSED")
+
+
+def _held():
+    return state.getattr("pyscript.theater_lights_held_by_hand", "entities") or []
+
+
+def test_lights_changed_by_hand_are_left_alone_for_the_session():
+    """2026-12-13: bias lights turned off by hand mid-movie kept coming back each time the
+    sync re-ran (Onn updates, not play/pause). Any watched light changed by hand is left
+    alone by the theater until the session ends."""
+    setup_clean_environment()
+    state.set("binary_sensor.theater_in_use", "on")
+    state.set("sensor.theater_mode", "movie")
+    state.set("media_player.theater_onn_pro_adb", "playing")
+    basement.theater_lighting_sync()
+    mock_task.run_deferred_tasks()
+    assert spy.was_called("switch", "turn_on", "switch.bias_lights"), "FAIL: Bias not on at showtime!"
+
+    # Our own commands land: not hand changes.
+    state.set("switch.bias_lights", "on")
+    basement.theater_light_changed_by_hand(var_name="switch.bias_lights", value="on", old_value="off")
+    state.set("light.zigbee_basement_lights", "off")
+    basement.theater_light_changed_by_hand(var_name="light.zigbee_basement_lights", value="off", old_value="on")
+    assert _held() == [], f"FAIL: our own commands taken for hand changes: {_held()}"
+
+    # Someone turns the bias lights off and the room lights on from the dashboard.
+    state.set("switch.bias_lights", "off")
+    basement.theater_light_changed_by_hand(var_name="switch.bias_lights", value="off", old_value="on")
+    state.set("light.zigbee_basement_lights", "on")
+    basement.theater_light_changed_by_hand(var_name="light.zigbee_basement_lights", value="on", old_value="off")
+    assert set(_held()) == {"switch.bias_lights", "light.zigbee_basement_lights"}, f"FAIL: held {_held()}"
+
+    # The sync re-runs (an Onn update, then a pause): it leaves both alone.
+    spy.clear()
+    basement.theater_lighting_sync()
+    state.set("media_player.theater_onn_pro_adb", "paused")
+    basement.theater_lighting_sync()
+    mock_task.run_deferred_tasks()
+    assert not spy.was_called("switch", "turn_on", "switch.bias_lights"), "FAIL: sync turned hand-off bias back on!"
+    assert not spy.was_called("light", "turn_off", "light.zigbee_basement_lights"), "FAIL: sync turned hand-on room lights off!"
+
+    # Unavailable (lights cut at the mains) is not a hand change.
+    state.set("light.theater_dimmer", "unavailable")
+    basement.theater_light_changed_by_hand(var_name="light.theater_dimmer", value="unavailable", old_value="on")
+    assert "light.theater_dimmer" not in _held(), "FAIL: power cut taken for a hand change!"
+
+    # Session ends: the next session's lights follow the theater again.
+    state.set("binary_sensor.theater_in_use", "off")
+    state.set("sensor.theater_mode", "off")
+    basement.theater_lighting_sync()
+    assert _held() == [], "FAIL: hand holds outlived the session!"
+    print("  ✓ [Core] test_lights_changed_by_hand_are_left_alone_for_the_session PASSED")
+
+
+def test_dimmer_level_set_by_hand_is_kept():
+    """Dimming the cans by hand during a movie holds; a paused movie doesn't reset it to the glow."""
+    setup_clean_environment()
+    state.set("binary_sensor.theater_in_use", "on")
+    state.set("sensor.theater_mode", "movie")
+    state.set("light.theater_dimmer", "on", {"brightness": 120})
+    basement.theater_light_changed_by_hand(var_name="light.theater_dimmer.brightness", value=120, old_value=20)
+    assert _held() == ["light.theater_dimmer"], f"FAIL: hand dimming not held: {_held()}"
+    spy.clear()
+    basement._theater_glow()
+    assert not spy.was_called("light", "turn_on", "light.theater_dimmer"), "FAIL: glow overrode the hand level!"
+    print("  ✓ [Core] test_dimmer_level_set_by_hand_is_kept PASSED")
+
+
+def test_curtain_call_waits_for_fade_before_adaptive_lighting():
+    """2026-12-13 4:28 AM: Adaptive Lighting came back on mid-fade and relit the room.
+    It must come back on only after the fade-out."""
+    setup_clean_environment()
+    state.set("pyscript.curtain_call_active", "on")
+    state.set("input_select.basement_lighting_mode", "Daily Driver")
+    mock_task.sleep_hook = lambda seconds: spy.calls.append(
+        {"domain": "task", "service": "sleep", "kwargs": {"seconds": seconds}})
+    basement.handle_curtain_call_lighting()
+    steps = [(c["domain"], c["service"], c["kwargs"]) for c in spy.calls]
+    fade = max(i for i, (d, sv, kw) in enumerate(steps)
+               if d == "light" and sv == "turn_off" and "light.zigbee_basement_lights" in kw.get("entity_id", []))
+    al_on = max(i for i, (d, sv, kw) in enumerate(steps)
+                if d == "switch" and sv == "turn_on" and kw.get("entity_id") == basement.ADAPTIVE_SWITCH)
+    waited = sum(kw["seconds"] for d, sv, kw in steps[fade:al_on] if d == "task")
+    assert al_on > fade and waited >= basement.CURTAIN_FADE_S, \
+        f"FAIL: Adaptive Lighting back on {waited}s after the fade started (fade is {basement.CURTAIN_FADE_S}s)"
+    print("  ✓ [Core] test_curtain_call_waits_for_fade_before_adaptive_lighting PASSED")
 
 
 if __name__ == "__main__":
