@@ -13,6 +13,8 @@ from theater_harness import (  # importing it installs the pyscript mocks
 
 def test_batocera_audio_sound_mode_selection():
     setup_clean_environment()
+    state.set("sensor.batocera_state", "playing")
+    state.set("sensor.batocera_current", "0.40")
     state.set("sensor.batocera_system", "nes")
     theater.configure_batocera_audio()
     call = spy.last_call_for("media_player", "select_sound_mode")

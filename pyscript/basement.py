@@ -39,6 +39,7 @@ from shared_entities import (  # pyscript/modules/shared_entities.py
     CURTAIN_CALL,
     THEATER_IN_USE,
     THEATER_MODE,
+    BATOCERA_CURRENT,
     BATOCERA_STATE,
     ONN_ADB,
     ONN_PLAYBACK,
@@ -1039,6 +1040,11 @@ def theater_lighting_sync(var_name=None, value=None, old_value=None):
         state.set(SPORTS_PAINTED, "off")
     media = get_media_state()
     batocera = safe_state_get(BATOCERA_STATE)
+    try:
+        if float(safe_state_get(BATOCERA_CURRENT)) < 0.05:
+            batocera = "off"  # the NUC is off, or running away from the theater (office)
+    except (TypeError, ValueError):
+        pass  # no current reading: the reported state stands
     lighting_mode = get_lighting_mode()
     in_use = safe_state_get(THEATER_IN_USE) == "on" or mode in ["movie", "game", "music", "sports"]
 

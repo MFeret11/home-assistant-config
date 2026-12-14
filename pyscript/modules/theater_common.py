@@ -7,6 +7,8 @@
 # theater.py (edit it with the theater idle).
 # ==============================================================================
 from shared_entities import (  # pyscript/modules/shared_entities.py
+    BATOCERA_CURRENT,
+    BATOCERA_STATE,
     ONN_PRO,
     ONN_REMOTE,
 )
@@ -115,6 +117,21 @@ def safe_state_get(entity_id, default=None):
         return val if val is not None else default
     except Exception:
         return default
+
+
+# The Batocera NUC draws about 0.03A off and 0.1A or more running. Its relay stays on.
+BATOCERA_ON_AMPS = 0.05
+
+
+def batocera_theater_state():
+    """sensor.batocera_state ('playing', 'idle'), but 'off' unless the NUC is drawing
+    power on the theater plug. The NUC sometimes runs in the office with the plug left
+    here, and a game there must not drive the theater. The state also keeps its last
+    value after a power-off. With no current reading, the reported state stands."""
+    amps = safe_float(safe_state_get(BATOCERA_CURRENT), None)
+    if amps is not None and amps < BATOCERA_ON_AMPS:
+        return "off"
+    return safe_state_get(BATOCERA_STATE)
 
 
 def safe_state_getattr(entity_id, attr, default=None):

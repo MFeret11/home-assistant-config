@@ -333,6 +333,7 @@ def test_play_pc_game_target_routing():
     setup_clean_environment()
 
     # Case 1: Route to the Batocera NUC
+    state.set("sensor.batocera_current", "0.032")  # off, plugged in here
     theater.play_pc_game(target="batocera")
     assert spy.was_called("switch", "turn_on", "switch.gaming_pc"), "FAIL: PC not turned on!"
     assert spy.was_called("switch", "turn_on", "switch.batocera"), "FAIL: Batocera PC not turned on!"
@@ -892,10 +893,34 @@ def test_batocera_on_follows_draw_with_relay_always_on():
 def test_play_game_wakes_batocera_over_lan():
     setup_clean_environment()
     state.set("switch.batocera", "on")
+    state.set("sensor.batocera_current", "0.032")  # off, plugged in here
     theater.play_game()
     assert spy.was_called("wake_on_lan", "send_magic_packet"), "FAIL: No Wake-on-LAN packet for the NUC!"
     assert not spy.was_called("switch", "turn_on", "switch.batocera"), "FAIL: Relay toggled although it was on!"
     print("  ✓ [Batocera] test_play_game_wakes_batocera_over_lan PASSED")
+
+
+def test_batocera_away_in_office_is_ignored():
+    """The NUC sometimes runs in the office with its plug left in the theater (draw ~0A):
+    no Wake-on-LAN from the theater, and its games don't drive theater mode or sound."""
+    setup_clean_environment()
+    state.set("switch.batocera", "on")
+    state.set("sensor.batocera_current", "0.0")
+    theater.play_game()
+    assert not spy.was_called("wake_on_lan", "send_magic_packet"), "FAIL: Woke the NUC in the office!"
+
+    setup_clean_environment()
+    state.set("switch.batocera", "on")
+    state.set("sensor.batocera_current", "0.0")
+    state.set("sensor.batocera_state", "playing")
+    state.set("sensor.batocera_system", "nes")
+    state.set("media_player.theater_receiver", "on")
+    state._attrs.setdefault("media_player.theater_receiver", {})["source"] = "AUDIO1"
+    theater.configure_batocera_audio()
+    assert not spy.was_called("media_player", "select_sound_mode"), "FAIL: Office game changed the theater sound!"
+    theater.update_theater_mode()
+    assert state.get("sensor.theater_mode") != "game", "FAIL: Office game put the theater in game mode!"
+    print("  ✓ [Batocera] test_batocera_away_in_office_is_ignored PASSED")
 
 
 def test_cross_mode_session_teardown_game_to_movie():
@@ -968,6 +993,7 @@ def test_pc_on_without_stream_does_not_claim_moonlight():
     setup_clean_environment()
     state.set("switch.gaming_pc", "on")
     state.set("switch.batocera", "on")
+    state.set("sensor.batocera_current", "0.40")
     state.set("sensor.batocera_state", "idle")
     state.set("sensor.batocera_current_game", "")
     state.set("sensor.theater_mode", "game")

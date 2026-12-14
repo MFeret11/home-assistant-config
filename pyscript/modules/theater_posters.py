@@ -18,7 +18,6 @@
 import re
 
 from shared_entities import (  # pyscript/modules/shared_entities.py
-    BATOCERA_STATE,
     FEATURED_TEAM,
     ONN_ADB,
     ONN_PLAYBACK,
@@ -32,6 +31,7 @@ from theater_common import (  # app lists and safe state helpers
     ANNOUNCER_VOLUME,
     BATOCERA_GAME,
     BATOCERA_SYSTEM,
+    batocera_theater_state,
     GAME_APPS,
     get_active_app_id,
     MUSIC_APPS,
@@ -602,7 +602,7 @@ def _game_now_showing(gpu_temp_str):
     """
     batocera_title = safe_state_get(BATOCERA_GAME)
     batocera_sys = (safe_state_get(BATOCERA_SYSTEM) or "").lower()
-    batocera_st = safe_state_get(BATOCERA_STATE)
+    batocera_st = batocera_theater_state()  # 'off' while the NUC is away from the theater
     batocera_has_title = batocera_title and batocera_title not in ["None", "unknown", "unavailable", ""]
 
     # sensor.gaming_pc_active_game, filtered from HASS.Agent's active window

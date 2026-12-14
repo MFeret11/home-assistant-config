@@ -76,7 +76,9 @@ from theater_common import (  # pyscript/modules/theater_common.py: app lists, s
     ANNOUNCER_VOLUME,
     APP_AUDIO_MODES,
     BATOCERA_GAME,
+    BATOCERA_ON_AMPS,
     BATOCERA_SYSTEM,
+    batocera_theater_state,
     GAME_APPS,
     get_active_app_id,
     HDHOMERUN_APP,
@@ -380,7 +382,7 @@ def update_theater_mode():
         else:
             # launcher / unknown: keep what we had
             mode = cur_mode if cur_mode in ["movie", "sports", "music"] else "movie"
-    elif source in ["HDMI2", "HDMI3"] or safe_state_get(BATOCERA_STATE) == "playing" or is_pc_game_playing():
+    elif source in ["HDMI2", "HDMI3"] or batocera_theater_state() == "playing" or is_pc_game_playing():
         mode = "game"
     elif source in ["Bluetooth", "SERVER", "NET", "TUNER", "AirPlay", "Spotify"]:
         mode = "music"
@@ -481,8 +483,8 @@ def onn_power_button_curtain_call(old_value=None):
 def configure_batocera_audio():
     """A Batocera game started: Straight for 2-channel retro systems, Surround Decoder
     for the rest, announcer back to 0 dB."""
-    if is_booting():
-        return
+    if is_booting() or batocera_theater_state() != "playing":
+        return  # booting, or the game is on the NUC away from the theater
     system_id = (safe_state_get(BATOCERA_SYSTEM) or "").lower()
     snd = "Straight" if system_id in RETRO_2CH_SYSTEMS else "Surround Decoder"
     set_receiver_sound_mode(snd)
@@ -657,10 +659,12 @@ def route_app_audio_mode():
 # The projector cooldown and the Batocera halt/relay logic run in interlocks.py
 # so a reload of this file can't kill them. These wrappers call its services and
 # never raise: if interlocks.py isn't loaded, nothing cuts mains (the safe side).
-BATOCERA_ON_AMPS = 0.05
 # The theater NUC's network card, so Wake-on-LAN can start it. Its relay stays on.
 BATOCERA_MAC = "48:21:0b:3f:0b:87"
 BATOCERA_BROADCAST = "192.168.1.255"
+# Off but plugged into the theater plug, the NUC still draws ~0.03A for Wake-on-LAN.
+# Under this, nothing is plugged in: the NUC is away (in the office), so don't wake it.
+BATOCERA_PLUGGED_AMPS = 0.015
 
 
 def is_batocera_on():
@@ -680,6 +684,10 @@ def _wake_batocera():
     if safe_state_get(BATOCERA_SWITCH) == "off":
         switch.turn_on(entity_id=BATOCERA_SWITCH)
         task.sleep(3.0)  # let the network card get power before the packet
+    amps = safe_float(safe_state_get(BATOCERA_CURRENT), None)
+    if amps is not None and amps < BATOCERA_PLUGGED_AMPS:
+        log.info(f"[Theater Game] Batocera plug draws {amps}A: the NUC isn't here, not waking it")
+        return
     safe_service(wake_on_lan.send_magic_packet, mac=BATOCERA_MAC, broadcast_address=BATOCERA_BROADCAST)
 
 
