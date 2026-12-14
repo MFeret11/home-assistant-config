@@ -70,7 +70,9 @@ rest_command:
       <YAMAHA_AV cmd="PUT"><Main_Zone><Volume><Lvl><Val>{{ step | default('Up 1 dB', true) }}</Val></Lvl></Volume></Main_Zone></YAMAHA_AV>
 
 shell_command:
-  batocera_shutdown: "ssh -o StrictHostKeyChecking=no -i /config/ssh/id_ed25519 root@192.168.1.222 'batocera-es-swissknife --shutdown'"
+  # The Batocera shutdown goes through EmulationStation, which isn't running when the
+  # NUC has no display (receiver off); then a plain poweroff, also a clean shutdown.
+  batocera_shutdown: "ssh -o StrictHostKeyChecking=no -i /config/ssh/id_ed25519 root@192.168.1.222 'if pgrep -x emulationstation >/dev/null; then batocera-es-swissknife --shutdown; else poweroff; fi'"
 
 template:
   - button:

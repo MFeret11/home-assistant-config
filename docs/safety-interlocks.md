@@ -20,7 +20,7 @@ Interlocks 1 and 2 run in `pyscript/interlocks.py` (split out of `theater.py` 20
    - Protects against power cuts during `movie`, `game`, and `sports` modes.
    - If sensor reads `unavailable` or verification fails, mains remain closed to preserve lamp cooling fans.
 2. **Batocera File System Safety**:
-   - Clean shutdown via software only: `shutdown_batocera` (interlocks.py) presses `button.batocera_shutdown_2`, which runs `batocera-es-swissknife --shutdown` on the NUC over SSH (`shell_command.batocera_shutdown`).
+   - Clean shutdown via software only: `shutdown_batocera` (interlocks.py) presses `button.batocera_shutdown_2`, which runs `batocera-es-swissknife --shutdown` on the NUC over SSH (`shell_command.batocera_shutdown`), or `poweroff` when EmulationStation isn't running (no display: it keeps exiting with the receiver off, and the Batocera command then does nothing).
    - HA never opens `switch.batocera` (2026-12-12). The theater NUC stays on mains so Wake-on-LAN can start it (`_wake_batocera()` in theater.py, from `play_game`, `play_pc_game` and `switch.batocera_console`). `batocera_auto_power_off`, which opened the relay once the draw stayed under 0.05A for 12s, was removed.
    - With the relay always on, "Batocera is running" means `sensor.batocera_current` >= 0.05A (about 0.03A off, 0.1A or more running). `sensor.batocera_state` counts only when the current reading is missing, and not with the relay confirmed off, because it keeps its last value after power-off.
    - theater.py's `reset_boxart_on_batocera_halt` resets the box art once the draw stays under 0.05A for 12s.
