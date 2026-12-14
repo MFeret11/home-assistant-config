@@ -155,6 +155,7 @@ Template sensors that hold logic the dashboards used to repeat inline. Cards rea
 - `binary_sensor.kitchen_evening_wake` (`packages/kitchen_display.yaml`): kitchen tablet screen on, 4-8 PM every day.
 - `binary_sensor.kitchen_show_pm_commute` (`packages/kitchen_display.yaml`): shows the train-home card once the commuter has left work (`binary_sensor.partner_heading_home`) until they're home. Without a live location it falls back to fixed hours.
 - `switch.kitchen_tablet_mains`: the kitchen tablet's charger plug. `pyscript/kitchen_tablet.py` switches it to hold the battery around 70-80%.
+- `switch.front_porch_xmas_light_plug`: front porch Christmas lights (Gosund WP3, Tuya Local). `pyscript/xmas_lights.py` turns it on at sunset in season and off at 23:59.
 - `sensor.big_tablet_battery_level`: the kitchen tablet's battery level (Companion app).
 
 ### Presence (`packages/presence.yaml`)
