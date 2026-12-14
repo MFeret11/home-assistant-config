@@ -180,6 +180,7 @@ builtins.notify = MockDomain("notify")
 builtins.persistent_notification = MockDomain("persistent_notification")
 builtins.input_text = MockDomain("input_text")
 builtins.shell_command = MockDomain("shell_command")
+builtins.wake_on_lan = MockDomain("wake_on_lan")
 
 # Mock Decorators
 builtins.service = lambda func: func

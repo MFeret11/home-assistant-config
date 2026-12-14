@@ -239,13 +239,19 @@ template:
   - switch:
       - name: "Batocera Console"
         unique_id: batocera_console_switch
+        # The NUC's plug stays on, so its draw says whether it is running (about
+        # 0.03 A off, 0.1 A or more on) and Wake-on-LAN starts it.
         icon: >-
-          {{ 'mdi:gamepad-variant' if states('sensor.batocera_state') in ['playing', 'idle'] else 'mdi:gamepad-variant-outline' }}
-        state: "{{ states('sensor.batocera_state') in ['playing', 'idle'] }}"
+          {{ 'mdi:gamepad-variant' if states('sensor.batocera_current') | float(0) >= 0.05 else 'mdi:gamepad-variant-outline' }}
+        state: "{{ states('sensor.batocera_current') | float(0) >= 0.05 }}"
         turn_on:
           - action: switch.turn_on
             target:
               entity_id: switch.batocera
+          - action: wake_on_lan.send_magic_packet
+            data:
+              mac: "48:21:0b:3f:0b:87"
+              broadcast_address: "192.168.1.255"
         turn_off:
           - action: button.press
             target:

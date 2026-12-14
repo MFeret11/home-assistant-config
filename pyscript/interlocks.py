@@ -12,7 +12,7 @@
 #   pyscript.safe_projector_cooldown     (interlock 1, manual use only since 2026-10-29)
 #   pyscript.cancel_projector_cooldown   (a new session starts)
 #   pyscript.shutdown_batocera           (interlock 2, clean software halt)
-# batocera_auto_power_off below opens the Batocera relay (interlock 2), and
+# HA never opens the Batocera relay (see interlock 2 below), and
 # projector_stray_wake_guard puts a lamp lit with nobody in the theater back
 # into standby over CEC (it never cuts mains).
 #
@@ -211,14 +211,14 @@ def projector_stray_wake_guard():
 # INTERLOCK 2: BATOCERA FILE SYSTEM SAFETY
 # ------------------------------------------------------------------------------
 def is_batocera_on():
-    # batocera_state keeps its last value after power-off, so it only counts
-    # when the relay isn't confirmed off.
-    relay = _get(BATOCERA_SWITCH)
-    return (
-        relay == "on"
-        or (relay != "off" and _get(BATOCERA_STATE) in ["playing", "idle"])
-        or _float(_get(BATOCERA_CURRENT), 0.0) >= BATOCERA_IDLE_AMPS
-    )
+    # The relay stays on all the time (the NUC wakes over Wake-on-LAN), so the
+    # draw decides: about 0.03A when off, 0.1A or more when running. Only when
+    # the plug's current reading is missing does batocera_state count; it keeps
+    # its last value after power-off, so not with the relay confirmed off.
+    amps = _float(_get(BATOCERA_CURRENT), None)
+    if amps is not None:
+        return amps >= BATOCERA_IDLE_AMPS
+    return _get(BATOCERA_SWITCH) != "off" and _get(BATOCERA_STATE) in ["playing", "idle"]
 
 
 @service
@@ -240,10 +240,7 @@ def shutdown_batocera():
             title="Batocera", notification_id="batocera_shutdown_failed")
 
 
-@state_trigger("float(sensor.batocera_current) < 0.05", state_hold=12)
-def batocera_auto_power_off():
-    """Open the relay only after the draw has stayed under 0.05A for 12s (halted)."""
-    if is_booting():
-        return
-    if _get(BATOCERA_SWITCH) == "on":
-        switch.turn_off(entity_id=BATOCERA_SWITCH)
+# HA never opens the Batocera relay (2026-12-12): the theater NUC stays on
+# mains so Wake-on-LAN can start it, and a clean software shutdown is enough.
+# batocera_auto_power_off, which opened the relay once the draw stayed under
+# 0.05A for 12s, was removed.

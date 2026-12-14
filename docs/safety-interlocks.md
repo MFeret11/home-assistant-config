@@ -20,9 +20,10 @@ Interlocks 1 and 2 run in `pyscript/interlocks.py` (split out of `theater.py` 20
    - Protects against power cuts during `movie`, `game`, and `sports` modes.
    - If sensor reads `unavailable` or verification fails, mains remain closed to preserve lamp cooling fans.
 2. **Batocera File System Safety**:
-   - Clean shutdown initiated via software command.
-   - `shutdown_batocera` (button press) and `batocera_auto_power_off` (relay) are in interlocks.py; theater.py's `reset_boxart_on_batocera_halt` uses the same trigger only to reset the box art.
-   - `switch.batocera` opens only after `sensor.batocera_current < 0.05A` holds continuously for 12s.
+   - Clean shutdown via software only: `shutdown_batocera` (interlocks.py) presses `button.batocera_shutdown_2`, which runs `batocera-es-swissknife --shutdown` on the NUC over SSH (`shell_command.batocera_shutdown`).
+   - HA never opens `switch.batocera` (2026-12-12). The theater NUC stays on mains so Wake-on-LAN can start it (`_wake_batocera()` in theater.py, from `play_game`, `play_pc_game` and `switch.batocera_console`). `batocera_auto_power_off`, which opened the relay once the draw stayed under 0.05A for 12s, was removed.
+   - With the relay always on, "Batocera is running" means `sensor.batocera_current` >= 0.05A (about 0.03A off, 0.1A or more running). `sensor.batocera_state` counts only when the current reading is missing, and not with the relay confirmed off, because it keeps its last value after power-off.
+   - theater.py's `reset_boxart_on_batocera_halt` resets the box art once the draw stays under 0.05A for 12s.
 3. **Shutdown Sequence (`session_end_house_lights`)**:
    - Raise house lights first: `pyscript.curtain_call_active` on, and basement.py's `handle_curtain_call_lighting` does the rest (house lights for 10 min, then until the mmWave has seen nobody for 5 min straight, so people sitting still don't drop out, 2026-12-13; Adaptive Lighting stays off until they have faded out, because at night it pulled them down to a level the cans can't show, 2026-11-14; turned on mid-fade it relit them, 2026-12-13). Stairs motion, the door opening and the lighting-mode change leave the lights alone while it is on. The door closing turns everything off only if the mmWave sees nobody; the theater coming back on ends curtain call (2026-12-13).
    - Pause Spotify and start the clean Batocera shutdown (`_teardown_conflicting_sources("off")`).

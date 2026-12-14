@@ -23,7 +23,7 @@ _Moved verbatim from AGENTS.md. "§N" references point to the old AGENTS.md sect
 | Onn 4K Pro (Android TV) | `192.168.1.216` | WiFi (5 GHz) | ADB / Cast / Android TV Remote | Primary theater streamer (HDHomeRun, Stremio, YouTube, Spotify). On WiFi since 2026-11: its built-in Ethernet is 10/100 (measured 95 Mbps), too slow for large 4K remuxes; WiFi measured 367 Mbps. |
 | goCoax MA2500D (MoCA 2.5) | n/a | Coax ↔ 2.5GbE | Ethernet over coax | MoCA adapters (2.5 Gbps, 2.5GbE port), used for wired runs over the home's coax. Not the bottleneck for the Onn; its own port is. |
 | Yamaha RX-V673 AVR | `192.168.1.250` | Ethernet | Native `yamaha` Core Integration | 5.1 AVR (HDMI1: Onn, HDMI2: Batocera, HDMI3: Switch) |
-| Batocera x86 PC | `192.168.1.220` (Eth) / `.190` (WiFi) | Dual NIC | SSH / Web (credentials in `secrets.yaml`) | EmulationStation / RetroArch; also runs the Moonlight client that streams the ROG Gaming PC |
+| Batocera NUC (theater) | `192.168.1.222` (Eth) | Wake-on-LAN | SSH (HA's key in `/config/ssh`) | EmulationStation / RetroArch; also runs the Moonlight client that streams the ROG Gaming PC. Replaced the `.220` laptop 2026-12-12. Answers ping even when off (Intel AMT), so use SSH or its draw to tell if it is up |
 | ASUS ROG Gaming PC | `192.168.1.205` | Ethernet | WOL / RDP | Dedicated PC gaming; streamed to the theater through Moonlight on Batocera |
 | Transit Microservice | `localhost:8000` | Host Network | HTTP (FastAPI) | `Good_Morning_Dashboard` container |
 

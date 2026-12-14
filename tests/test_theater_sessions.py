@@ -244,13 +244,15 @@ def test_telemetry_bluetooth_native_sets_music_mode():
     print("  ✓ [Telemetry] test_telemetry_bluetooth_native_sets_music_mode PASSED")
 
 
-def test_batocera_auto_cut_when_current_drops():
+def test_batocera_relay_never_cut():
+    """The theater NUC stays on mains (Wake-on-LAN), so nothing in interlocks.py opens its relay."""
     setup_clean_environment()
+    assert not hasattr(interlocks, "batocera_auto_power_off"), "FAIL: Batocera relay auto-cut is back!"
     state.set("switch.batocera", "on")
-    state.set("sensor.batocera_current", "0.02")
-    interlocks.batocera_auto_power_off()
-    assert spy.was_called("switch", "turn_off", "switch.batocera"), "FAIL: Batocera plug not cut on halt!"
-    print("  ✓ [Batocera] test_batocera_auto_cut_when_current_drops PASSED")
+    state.set("sensor.batocera_current", "0.40")
+    interlocks.shutdown_batocera()
+    assert not spy.was_called("switch", "turn_off", "switch.batocera"), "FAIL: Batocera plug cut!"
+    print("  ✓ [Batocera] test_batocera_relay_never_cut PASSED")
 
 
 def test_pc_gaming_active_window_detection_and_sanitization():
@@ -330,10 +332,11 @@ def test_play_pc_game_target_routing():
     """Verify play_pc_game supports explicit routing between Batocera (HDMI2, Straight 5.1 PCM) and Onn (HDMI1, Surround Decoder)."""
     setup_clean_environment()
 
-    # Case 1: Route to Batocera Dell laptop client
+    # Case 1: Route to the Batocera NUC
     theater.play_pc_game(target="batocera")
     assert spy.was_called("switch", "turn_on", "switch.gaming_pc"), "FAIL: PC not turned on!"
     assert spy.was_called("switch", "turn_on", "switch.batocera"), "FAIL: Batocera PC not turned on!"
+    assert spy.was_called("wake_on_lan", "send_magic_packet"), "FAIL: No Wake-on-LAN packet for the NUC!"
     src_call = spy.last_call_for("media_player", "select_source")
     assert src_call and src_call["kwargs"].get("source") == "HDMI2", f"FAIL: Source not HDMI2, got {src_call}!"
     snd_call = spy.last_call_for("media_player", "select_sound_mode")
@@ -586,6 +589,7 @@ def test_unmanaged_exit_receiver_power_off_triggers_safe_teardown():
     state.set("switch.projector", "on")
     state.set("switch.batocera", "on")
     state.set("sensor.batocera_state", "playing")
+    state.set("sensor.batocera_current", "0.40")
     state.set("pyscript.curtain_call_active", "off")
 
     theater.handle_receiver_power_off()
@@ -863,9 +867,35 @@ def test_stale_batocera_state_ignored_when_relay_off():
     state.set("sensor.batocera_current", "0.0")
     assert not theater.is_batocera_on(), "FAIL: Stale state counted with the relay off!"
     assert not interlocks.is_batocera_on(), "FAIL: Interlocks counted stale state with the relay off!"
+    state.set("sensor.batocera_current", "unavailable")
+    assert not theater.is_batocera_on(), "FAIL: Stale state counted with the relay off and no current!"
     state.set("switch.batocera", "unavailable")
-    assert theater.is_batocera_on(), "FAIL: State ignored while the relay is unavailable!"
+    assert theater.is_batocera_on(), "FAIL: State ignored while the plug is unavailable!"
+    assert interlocks.is_batocera_on(), "FAIL: Interlocks ignored state while the plug is unavailable!"
     print("  ✓ [Batocera] test_stale_batocera_state_ignored_when_relay_off PASSED")
+
+
+def test_batocera_on_follows_draw_with_relay_always_on():
+    """The NUC's relay stays on, so its draw decides: ~0.03A off (Wake-on-LAN standby), 0.1A+ running."""
+    setup_clean_environment()
+    state.set("switch.batocera", "on")
+    state.set("sensor.batocera_state", "idle")  # stale after shutdown
+    state.set("sensor.batocera_current", "0.032")
+    assert not theater.is_batocera_on(), "FAIL: NUC in standby counted as on!"
+    assert not interlocks.is_batocera_on(), "FAIL: Interlocks counted the NUC in standby as on!"
+    assert not theater._gaming_on_hdmi2("movie"), "FAIL: Movie session treated as gaming with the NUC off!"
+    state.set("sensor.batocera_current", "0.114")
+    assert theater.is_batocera_on() and interlocks.is_batocera_on(), "FAIL: Running NUC not counted as on!"
+    print("  ✓ [Batocera] test_batocera_on_follows_draw_with_relay_always_on PASSED")
+
+
+def test_play_game_wakes_batocera_over_lan():
+    setup_clean_environment()
+    state.set("switch.batocera", "on")
+    theater.play_game()
+    assert spy.was_called("wake_on_lan", "send_magic_packet"), "FAIL: No Wake-on-LAN packet for the NUC!"
+    assert not spy.was_called("switch", "turn_on", "switch.batocera"), "FAIL: Relay toggled although it was on!"
+    print("  ✓ [Batocera] test_play_game_wakes_batocera_over_lan PASSED")
 
 
 def test_cross_mode_session_teardown_game_to_movie():
@@ -875,6 +905,7 @@ def test_cross_mode_session_teardown_game_to_movie():
     state.set("sensor.theater_mode", "game")
     state.set("switch.batocera", "on")
     state.set("sensor.batocera_state", "playing")
+    state.set("sensor.batocera_current", "0.40")
 
     theater.play_movie()
 

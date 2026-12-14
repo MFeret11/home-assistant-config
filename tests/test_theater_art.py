@@ -7,7 +7,6 @@ import re
 import time
 
 from theater_harness import (  # importing it installs the pyscript mocks
-    interlocks,
     setup_clean_environment,
     theater,
     theater_art,
@@ -66,13 +65,12 @@ def test_batocera_game_boxart_decoupled_from_movie_poster():
 
 
 def test_batocera_boxart_reset_on_power_off():
-    """Verify boxart sensor resets state when Batocera cuts power."""
+    """Verify boxart sensor resets state when Batocera halts (draw under 0.05A)."""
     setup_clean_environment()
     state.set("switch.batocera", "on")
     state.set("sensor.batocera_current", "0.02")
     state.set("sensor.theater_current_boxart", "https://custom.art/game.png")
 
-    interlocks.batocera_auto_power_off()
     theater.reset_boxart_on_batocera_halt()
 
     attrs = state._attrs.get("sensor.theater_current_boxart", {})

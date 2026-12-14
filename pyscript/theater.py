@@ -447,7 +447,7 @@ def handle_receiver_power_off():
     was_active = (
         safe_state_get(THEATER_IN_USE) == "on"
         or safe_state_get(PROJECTOR_SWITCH) == "on"
-        or safe_state_get(BATOCERA_SWITCH) == "on"
+        or is_batocera_on()
         or safe_state_get(THEATER_MODE) in ["movie", "game", "music", "sports"]
     )
     if was_active:
@@ -657,16 +657,30 @@ def route_app_audio_mode():
 # The projector cooldown and the Batocera halt/relay logic run in interlocks.py
 # so a reload of this file can't kill them. These wrappers call its services and
 # never raise: if interlocks.py isn't loaded, nothing cuts mains (the safe side).
+BATOCERA_ON_AMPS = 0.05
+# The theater NUC's network card, so Wake-on-LAN can start it. Its relay stays on.
+BATOCERA_MAC = "48:21:0b:3f:0b:87"
+BATOCERA_BROADCAST = "192.168.1.255"
+
+
 def is_batocera_on():
-    """Determines if the Batocera x86 laptop client is powered on or active."""
-    # batocera_state keeps its last value after power-off (seen 2026-10-31), so it only
-    # counts when the relay isn't confirmed off (e.g. the plug dropped off Zigbee).
-    relay = safe_state_get(BATOCERA_SWITCH)
-    return (
-        relay == "on"
-        or (relay != "off" and safe_state_get(BATOCERA_STATE) in ["playing", "idle"])
-        or safe_float(safe_state_get(BATOCERA_CURRENT), 0.0) >= 0.05
-    )
+    """Whether the Batocera NUC is running. Its relay stays on all the time, so the draw
+    decides: about 0.03A when off, 0.1A or more when running. Only when the plug's current
+    reading is missing does batocera_state count; it keeps its last value after power-off
+    (seen 2026-10-31), so not with the relay confirmed off."""
+    amps = safe_float(safe_state_get(BATOCERA_CURRENT), None)
+    if amps is not None:
+        return amps >= BATOCERA_ON_AMPS
+    return safe_state_get(BATOCERA_SWITCH) != "off" and safe_state_get(BATOCERA_STATE) in ["playing", "idle"]
+
+
+def _wake_batocera():
+    """Start the Batocera NUC: make sure its plug is on (HA never turns it off, but a
+    hand might), then send Wake-on-LAN. Harmless when it is already running."""
+    if safe_state_get(BATOCERA_SWITCH) == "off":
+        switch.turn_on(entity_id=BATOCERA_SWITCH)
+        task.sleep(3.0)  # let the network card get power before the packet
+    safe_service(wake_on_lan.send_magic_packet, mac=BATOCERA_MAC, broadcast_address=BATOCERA_BROADCAST)
 
 
 def shutdown_batocera():
@@ -689,20 +703,20 @@ def cancel_projector_cooldown():
 
 @state_trigger(f"float({BATOCERA_CURRENT}) < 0.05", state_hold=12)
 def reset_boxart_on_batocera_halt():
-    """Same trigger as interlocks.batocera_auto_power_off (which opens the relay); this only resets the art."""
+    """Batocera has halted (draw under 0.05A for 12 s): reset the box art."""
     if is_booting():
         return
     reset_boxart_idle(source="idle", boxart_state="off")
 
 
 def _gaming_on_hdmi2(mode=None):
-    """Batocera is the source right now. Uses the receiver input and Batocera's relay,
+    """Batocera is the source right now. Uses the receiver input and Batocera's draw,
     not sensor.batocera_state, which can stay 'idle' after Batocera powers off."""
     mode = mode if mode is not None else safe_state_get(THEATER_MODE)
     return (
         mode == "game"
         or safe_state_getattr(RECEIVER, "source") in ["HDMI2", "HDMI3"]
-        or safe_state_get(BATOCERA_SWITCH) == "on"
+        or is_batocera_on()
     )
 
 
@@ -1025,7 +1039,7 @@ def play_game():
     back."""
     _begin_session("game")
 
-    switch.turn_on(entity_id=BATOCERA_SWITCH)
+    _wake_batocera()
     media_player.turn_on(entity_id=RECEIVER)
     task.sleep(2.0)
     _wake_projector()
@@ -1049,7 +1063,7 @@ def _hold_receiver_on_hdmi2(session):
     mode cancels this (_begin_session), and it stops if the session ends."""
     for _ in range(HDMI2_GUARD_SECONDS // HDMI2_GUARD_STEP):
         task.sleep(HDMI2_GUARD_STEP)
-        if session != _session_seq or safe_state_get(RECEIVER) != "on" or safe_state_get(BATOCERA_SWITCH) != "on":
+        if session != _session_seq or safe_state_get(RECEIVER) != "on":
             return
         if safe_state_getattr(RECEIVER, "source") != "HDMI2":
             log.info("[Theater Game] Receiver left HDMI2, switching back")
@@ -1070,8 +1084,8 @@ def play_pc_game(app="moonlight", target="batocera"):
 
     target_clean = str(target).lower().strip()
     # Route to Batocera (HDMI2) if explicitly targeted or if Batocera is already on
-    if target_clean == "batocera" or (target_clean == "auto" and safe_state_get(BATOCERA_SWITCH) == "on"):
-        switch.turn_on(entity_id=BATOCERA_SWITCH)
+    if target_clean == "batocera" or (target_clean == "auto" and is_batocera_on()):
+        _wake_batocera()
         media_player.select_source(entity_id=RECEIVER, source="HDMI2")
         # Moonlight client on Batocera: Surround Decoder handles stereo (matrixed) or native 5.1
         set_receiver_sound_mode("Surround Decoder")

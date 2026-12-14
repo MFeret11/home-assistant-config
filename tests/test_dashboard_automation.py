@@ -144,6 +144,7 @@ class MockDomain:
 
 builtins.light = MockDomain("light")
 builtins.switch = MockDomain("switch")
+builtins.wake_on_lan = MockDomain("wake_on_lan")
 builtins.media_player = MockDomain("media_player")
 builtins.remote = MockDomain("remote")
 builtins.input_boolean = MockDomain("input_boolean")

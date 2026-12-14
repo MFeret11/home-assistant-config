@@ -70,7 +70,7 @@ rest_command:
       <YAMAHA_AV cmd="PUT"><Main_Zone><Volume><Lvl><Val>{{ step | default('Up 1 dB', true) }}</Val></Lvl></Volume></Main_Zone></YAMAHA_AV>
 
 shell_command:
-  batocera_shutdown: "ssh -o StrictHostKeyChecking=no -i /config/ssh/id_ed25519 root@192.168.1.220 'batocera-es-swissknife --shutdown'"
+  batocera_shutdown: "ssh -o StrictHostKeyChecking=no -i /config/ssh/id_ed25519 root@192.168.1.222 'batocera-es-swissknife --shutdown'"
 
 template:
   - button:
