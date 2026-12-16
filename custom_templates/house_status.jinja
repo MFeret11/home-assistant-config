@@ -47,8 +47,19 @@
       vague "reports a problem" chip is left out while one of them shows. -#}
   {%- set vacuum_said_why = err not in ['no_error', 'unknown', 'unavailable']
         or water not in ['no_warning', 'unknown', 'unavailable'] -%}
+  {#- The problem flag's `code` attribute names the problem. Codes with
+      a plain instruction here show it; any other code shows as words,
+      "Vacuum: dirty water tank full"; no code keeps the vague text. -#}
+  {%- set problem_texts = {
+    'clean_water_tank_low_water': 'Fill vacuum water tank',
+    'clean_water_tank_not_installed': 'Put vacuum water tank back'
+  } -%}
+  {%- set problem_code = state_attr('binary_sensor.vaculina_problem', 'code') -%}
   {%- for e, n in flags.items() if is_state(e, 'on')
         and not (e == 'binary_sensor.vaculina_problem' and vacuum_said_why) -%}
+    {%- if e == 'binary_sensor.vaculina_problem' and problem_code -%}
+      {%- set n = problem_texts.get(problem_code, 'Vacuum: ' ~ problem_code | replace('_', ' ')) -%}
+    {%- endif -%}
     {%- set ns.l = ns.l + [{'emoji': '⚠️', 'icon': 'mdi:alert-circle-outline', 'text': n}] -%}
   {%- endfor -%}
   {%- if err not in ['no_error', 'unknown', 'unavailable'] -%}
