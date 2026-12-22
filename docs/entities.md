@@ -57,8 +57,7 @@ If the entity ID itself has to change (for example, a replaced device came back 
 - `input_select.theater_announcer_preset`: 3-way segmented audio toggle (`Stadium Crowd`, `Broadcast Ref`, `Dialogue Boost`). Only 1 preset active at a time; automatically drives Center channel trim (`-10.0 dB`, `0.0 dB`, `+3.0 dB`) and keeps `input_number.theater_announcer_volume` in sync while occupying minimal dashboard space.
 - `pyscript.theater_set_announcer_preset`: Service setting the active 3-way announcer preset and dispatching YNC XML center trim.
 - `rest_command.yamaha_set_center_trim`: Sends YNC XML speaker level payload to Yamaha RX-V673 over HTTP.
-- `rest_command.yamaha_master_volume_step`: Sends YNC XML volume step (`Up 1 dB` / `Down 1 dB`) to Yamaha RX-V673 Main Zone. Not called by `theater.py` since 2026-10-25: `theater_volume_up`/`down` use `media_player.volume_set` alone (1 dB = 0.01 of `volume_level`), because sending both moved some taps 2 dB.
-- `pyscript.theater_volume_up` / `pyscript.theater_volume_down`: AVR master volume steps (used by the dashboard slider sub-buttons).
+- `pyscript.theater_volume_up` / `pyscript.theater_volume_down`: AVR master volume steps (used by the dashboard slider sub-buttons), through `media_player.volume_set` alone (1 dB = 0.01 of `volume_level`).
 - `pyscript.theater_media_play_pause` / `theater_media_next` / `theater_media_previous`: Unified transport controls. Route to `media_player.whole_house_spotify` when `sensor.theater_mode == 'music'`, else `media_player.onn_pro` — needed because Spotify audio plays through the Cast/Spotify-Connect entity, not `onn_pro`'s own media session, so `onn_pro`'s playback state never reflects Spotify accurately.
 - `pyscript.play_movie` / `play_game` / `play_pc_game` / `play_music` / `play_sports`: Theater mode entry points (each also exposed on the dashboard). `play_pc_game(target=...)` defaults to `batocera`: it wakes the ROG PC (WOL), wakes the Batocera NUC (Wake-on-LAN), selects HDMI2 and sets `Surround Decoder`. `target="onn"` is an unused alternative that launches the Moonlight app on the Onn (HDMI1); `target="auto"` picks Batocera only if the NUC is already running (draw >= 0.05 A).
 - `automation.onn_remote_buttons`: Webhook automation (`packages/onn_remote.yaml`) that maps the Onn remote's app and Guide buttons, sent by Button Mapper, to `play_*` and lighting services. The button map is in `docs/onn-remote.md`.
@@ -91,7 +90,7 @@ If the entity ID itself has to change (for example, a replaced device came back 
 - `pyscript.theme_repeat_pattern` (`count`: 2 or 3): repeats the first room bulbs' colors along the rest of the room.
 - `pyscript.team_lights_pick`: Picks the team whose scores flash the lights even when `only_when` doesn't hold (`team: <name>`, `""` clears it), and sets `input_select.featured_team` to match. `basement.py` calls it when a Sports theme is picked or left.
 - `pyscript.basement_all_off`: Master basement lights blackout (header chip, visible when `binary_sensor.basement_lights_active` is on).
-- `pyscript.bedroom_goodnight` (bedroom.py): Bedroom dashboard Goodnight chip. Fades the bedroom lamps off, then runs `basement_all_off` if basement lights are on and neither the theater nor Social Mode is in use.
+- `pyscript.bedroom_goodnight` (bedroom.py): Bedroom dashboard Goodnight chip. Fades the bedroom lamps off, then runs `basement_all_off` if basement lights are on and neither the theater nor Social Mode is in use and no mmWave sees anyone there.
 
 ### Sports, State Flags & Virtual Entities
 - `sensor.philadelphia_eagles`: ESPN Team Tracker (`PRE`, `IN`, `POST`; Attributes: `team_score`, `team_colors`, `opponent_name`).
@@ -129,7 +128,6 @@ If the entity ID itself has to change (for example, a replaced device came back 
 - `sensor.tv_remote_viewers`: Who is watching through xTeVe (names from the gitignored `pyscript/private/tv_viewers.yaml`, by Tailscale address), or `none`. Attribute `viewers`: name, channel, program, since. Shows the Home viewers card.
 - `sensor.hdhomerun_tuner_allocation`: Real-time ATSC tuner state (`0/2 active (idle)`, `1/2 active`, `2/2 saturated`).
 - `binary_sensor.hdhomerun_contention_risk`: High when both physical ATSC tuners are saturated while theater is not currently in sports mode.
-- `input_boolean.xteve_tuner_reservation`: Master policy switch enforcing 1-tuner reservation buffer for the basement theater.
 - `pyscript.preempt_tuner_for_theater`: Force-releases a tuner (default Tuner 1) so the basement can lock it, dropping whatever remote Tailscale/xTeVe stream held it. Talks to the HDHomeRun FLEX DUO over its TCP control protocol (port 65001: `/tunerN/lockkey force`, then `/tunerN/channel none`); the device has no HTTP endpoint for this. Returns `False` and sends a failure ntfy if the device refuses.
 
 ### Dashboard Summary Sensors

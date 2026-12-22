@@ -7,6 +7,9 @@
     After editing, run homeassistant.reload_custom_templates. -#}
 {#- The service sends "8:21PM"; the rest of the dashboard writes "8:21 PM". -#}
 {% macro clock(t) %}{{ (t or '') | regex_replace('(\\d)\\s*([AP]M)', '\\1 \\2') }}{% endmacro %}
+{#- "Leave now" holds this many minutes past leave-by, then "Too late": the same grace
+    the transit service gives (LEAVE_BY_GRACE_MINUTES in Good_Morning_Dashboard). -#}
+{% set LEAVE_GRACE_MIN = 2 %}
 {% macro trains_card(entity, title) %}
 {% set a = states[entity].attributes if states[entity] is not none else {} %}
 {% set walk = a.get('walk_minutes') or 0 %}
@@ -30,7 +33,7 @@
     {% if mins is none %}{% set when = '' %}
     {% elif mins > 60 %}{% set when = 'Leave at ' ~ leave.strftime('%-I:%M %p') %}
     {% elif mins > 0 %}{% set when = 'Leave in ' ~ mins ~ ' min' %}
-    {% elif mins > -walk %}{% set when = 'Leave now' %}
+    {% elif mins >= -LEAVE_GRACE_MIN and mins > -walk %}{% set when = 'Leave now' %}
     {% else %}{% set when = 'Too late' %}{% endif %}
     {% if t.status == 'cancelled' %}{% set how = '❌ Cancelled' %}
     {% elif t.status == 'unclear' %}{% set how = '⚠️ Delay unknown' %}

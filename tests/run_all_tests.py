@@ -18,6 +18,11 @@ if not os.path.exists(TESTS_DIR):
 
 TEST_SUITES = [
     {
+        "name": "Train Cards Suite",
+        "file": "test_trains_card.py",
+        "desc": "What the on-demand train cards say as leave-by passes"
+    },
+    {
         "name": "Now Watching (guide, game match, xTeVe viewers)",
         "file": "test_now_watching.py",
         "desc": "Guide parsing, Philly game matching and xTeVe viewer detection from sample data"

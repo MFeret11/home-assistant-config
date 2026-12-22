@@ -29,13 +29,6 @@ input_text:
     initial: ""
     icon: mdi:movie-search
 
-input_boolean:
-  xteve_tuner_reservation:
-    name: "xTeVe Tuner Reservation (Basement Priority)"
-    initial: "on"
-    icon: mdi:television-guide
-
-  
 # ==============================================================================
 # SPORTS AUDIO & ANNOUNCER DUCKING (YAMAHA RX-V673)
 # ==============================================================================
@@ -60,14 +53,6 @@ rest_command:
       {% set target_level = level if level is defined else states('input_number.theater_announcer_volume') | default(-10.0, true) %}
       {% set clamped = [[target_level | float(-10.0), -10.0] | max, 10.0] | min %}
       <YAMAHA_AV cmd="PUT"><System><Speaker_Preout><Pattern_1><Lvl><Center><Val>{{ (clamped * 10) | int }}</Val><Exp>1</Exp><Unit>dB</Unit></Center></Lvl></Pattern_1></Speaker_Preout></System></YAMAHA_AV>
-
-  yamaha_master_volume_step:
-    url: "http://192.168.1.250/YamahaRemoteControl/ctrl"
-    method: POST
-    headers:
-      Content-Type: "text/xml; charset=utf-8"
-    payload: >-
-      <YAMAHA_AV cmd="PUT"><Main_Zone><Volume><Lvl><Val>{{ step | default('Up 1 dB', true) }}</Val></Lvl></Volume></Main_Zone></YAMAHA_AV>
 
 shell_command:
   # The Batocera shutdown goes through EmulationStation, which isn't running when the

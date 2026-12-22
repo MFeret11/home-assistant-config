@@ -398,9 +398,9 @@ views:
               - entity: light.zigbee_bar_lights
                 name: "Bar Zone (North: 2 Bulbs)"
               - entity: light.zigbee_lounge_lights_1
-                name: "Lounge Front (Center: 3 Bulbs)"
+                name: "Lounge Front (Center: 2 Bulbs)"
               - entity: light.zigbee_lounge_lights_2
-                name: "Lounge Mid (South: 2 Bulbs)"
+                name: "Lounge Mid (South: 3 Bulbs)"
               - entity: light.zigbee_lounge_lights_3
                 name: "Lounge Rear (Screen: 2 Bulbs)"
               - entity: light.zigbee_lounge_lights
@@ -418,8 +418,6 @@ views:
                 name: Tuner Allocation
               - entity: binary_sensor.hdhomerun_contention_risk
                 name: Contention Risk
-              - entity: input_boolean.xteve_tuner_reservation
-                name: xTeVe Tuner Reservation
               - type: section
                 label: Tuner 0
               - entity: sensor.tuner0

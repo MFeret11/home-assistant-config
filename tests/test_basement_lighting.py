@@ -20,6 +20,7 @@ from theater_harness import (  # importing it installs the pyscript mocks
     _power_button_setup,
     run_tests,
 )
+import bedroom  # noqa: E402  (after the mocks are in place)
 
 
 def test_cinema_shield_blackout():
@@ -1664,6 +1665,30 @@ def test_power_sweep_leaves_lights_on_for_someone_sitting_still():
         assert not spy.was_called("light", "turn_off", "light.theater_dimmer"), f"FAIL: swept with {sensor} on!"
         assert spy.was_called("light", "turn_off", "light.zigbee_bedroom_lights"), "FAIL: bedroom not swept!"
     print("  ✓ [PowerOutageSweep] test_power_sweep_leaves_lights_on_for_someone_sitting_still PASSED")
+
+
+def test_goodnight_leaves_someone_in_the_basement_alone():
+    """The bedroom's Goodnight button turned the basement off on someone sitting still in
+    Daily Driver (2026-12-22). It still turns off a basement nobody is in."""
+    real = getattr(builtins.pyscript, "basement_all_off", None)
+    for sensor, stays_on in [("binary_sensor.theater_mmwave_sensor", True),
+                             ("binary_sensor.mmwave_sensor_bar", True), (None, False)]:
+        setup_clean_environment()
+        state.set("light.zigbee_bedroom_lights", "on")
+        state.set("binary_sensor.basement_lights_active", "on")
+        # The bar sensor is unplugged: unavailable must not count as someone there.
+        state.set("binary_sensor.mmwave_sensor_bar", "unavailable")
+        if sensor:
+            state.set(sensor, "on")
+        called = []
+        builtins.pyscript.basement_all_off = lambda: called.append(1)
+        try:
+            bedroom.bedroom_goodnight()
+        finally:
+            builtins.pyscript.basement_all_off = real
+        assert bool(called) != stays_on, f"FAIL: {sensor}: basement lights {'cut' if called else 'left on'}!"
+        assert spy.was_called("light", "turn_off", "light.zigbee_bedroom_lights"), "FAIL: bedroom lamps left on!"
+    print("  ✓ [Bedroom] test_goodnight_leaves_someone_in_the_basement_alone PASSED")
 
 
 if __name__ == "__main__":
