@@ -1104,7 +1104,9 @@ def theater_lighting_sync(var_name=None, value=None, old_value=None):
     # INTERMISSION: paused mid-movie -> confirm it holds, then subtle glow
     if mode == "movie" and media == "paused" and on_movie_screen():
         task.sleep(4.0)
-        if get_media_state() == "paused" and get_lighting_mode() != MODE_SOCIAL:
+        # The session may have ended during the wait; then curtain call has the lights.
+        still_paused = get_media_state() == "paused" and safe_state_get(THEATER_MODE) == "movie"
+        if still_paused and safe_state_get(CURTAIN_CALL) != "on" and get_lighting_mode() != MODE_SOCIAL:
             _theater_glow()
             _theater_lights_off([MASTER_ZIGBEE_GROUP])
             _stairs_off_for_theater()
@@ -1192,56 +1194,59 @@ def basement_all_off():
     outs."""
     global BLACKOUT_IN_PROGRESS
     BLACKOUT_IN_PROGRESS = True
+    try:
+        # 1. Kill any ambient loops, timers, or transitions immediately
+        for t in [
+            PAINT_TASK,
+            "stair_timer",
+            "stair_red_timer",
+            "stair_peek_timer",
+            "curtain_call_timeout",
+            "theater_lighting_transition",
+        ]:
+            task.unique(t)
 
-    # 1. Kill any ambient loops, timers, or transitions immediately
-    for t in [
-        PAINT_TASK,
-        "stair_timer",
-        "stair_red_timer",
-        "stair_peek_timer",
-        "curtain_call_timeout",
-        "theater_lighting_transition",
-    ]:
-        task.unique(t)
+        # 2. Reset state flags
+        state.set(CURTAIN_CALL, value="off")
+        state.set(SOCIAL_SOURCE, value="none")
 
-    # 2. Reset state flags
-    state.set(CURTAIN_CALL, value="off")
-    state.set(SOCIAL_SOURCE, value="none")
+        # 3. Direct turn-off across ALL targets: dimmer, stairs, master group, bias, AND 4 room zones
+        all_targets = [
+            THEATER_DIMMER,
+            STAIRLIGHTS,
+            MASTER_ZIGBEE_GROUP,
+            "light.zigbee_bar_lights",
+            "light.zigbee_lounge_lights",
+            "light.zigbee_lounge_lights_1",
+            "light.zigbee_lounge_lights_2",
+            "light.zigbee_lounge_lights_3",
+        ]
+        safe_service(light.turn_off, entity_id=all_targets, transition=0)
+        _bias_off()
 
-    # 3. Direct turn-off across ALL targets: dimmer, stairs, master group, bias, AND 4 room zones
-    all_targets = [
-        THEATER_DIMMER,
-        STAIRLIGHTS,
-        MASTER_ZIGBEE_GROUP,
-        "light.zigbee_bar_lights",
-        "light.zigbee_lounge_lights",
-        "light.zigbee_lounge_lights_1",
-        "light.zigbee_lounge_lights_2",
-        "light.zigbee_lounge_lights_3",
-    ]
-    light.turn_off(entity_id=all_targets, transition=0)
-    _bias_off()
+        # 4. Set state directly so the mode is Daily Driver for next entry
+        safe_service(input_select.select_option, entity_id=LIGHTING_MODE_SELECT, option=MODE_DAILY)
+        state.set(LIGHTING_MODE_SELECT, value=MODE_DAILY)
 
-    # 4. Set state directly so the mode is Daily Driver for next entry
-    safe_service(input_select.select_option, entity_id=LIGHTING_MODE_SELECT, option=MODE_DAILY)
-    state.set(LIGHTING_MODE_SELECT, value=MODE_DAILY)
+        # 5. Dismiss dashboard active lights chip immediately
+        state.set(
+            LIGHTS_ACTIVE_SENSOR,
+            value="off",
+            new_attributes={
+                "friendly_name": "Basement Lights Active",
+                "icon": "mdi:lightbulb-group",
+                "active_entities": [],
+            },
+        )
 
-    # 5. Dismiss dashboard active lights chip immediately
-    state.set(
-        LIGHTS_ACTIVE_SENSOR,
-        value="off",
-        new_attributes={
-            "friendly_name": "Basement Lights Active",
-            "icon": "mdi:lightbulb-group",
-            "active_entities": [],
-        },
-    )
-
-    # Confirmation cut to eliminate any Zigbee mesh dropouts or lingering dimmer ramp
-    task.sleep(0.4)
-    light.turn_off(entity_id=all_targets, transition=0)
-    _bias_off()
-    BLACKOUT_IN_PROGRESS = False
+        # Confirmation cut to eliminate any Zigbee mesh dropouts or lingering dimmer ramp
+        task.sleep(0.4)
+        safe_service(light.turn_off, entity_id=all_targets, transition=0)
+        _bias_off()
+    finally:
+        # Always cleared, even if a call fails or new motion cancels this partway: while it
+        # is set, the lights ignore the theater.
+        BLACKOUT_IN_PROGRESS = False
 
 
 @service
@@ -1346,7 +1351,8 @@ POWER_RESTORE_SECOND_PASS_S = 60
 
 
 def _basement_vacant_for_sweep() -> bool:
-    """Nobody downstairs and no theater session, so the sweep may turn the basement off."""
+    """Nobody downstairs and no theater session, so the sweep may turn the basement off.
+    The mmWave counts too: someone sitting still never trips the stairs sensor."""
     theater_active = (
         safe_state_get(THEATER_IN_USE) == "on"
         or safe_state_get(THEATER_MODE) in ["movie", "game", "music", "sports"]
@@ -1356,6 +1362,7 @@ def _basement_vacant_for_sweep() -> bool:
         theater_active
         or safe_state_get(BOTTOM_STAIRS_MOTION) == "on"
         or safe_state_get(DOOR_SENSOR) == "on"
+        or _mmwave_occupied()
         or is_presence_locked()
     )
 

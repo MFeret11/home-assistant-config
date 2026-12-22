@@ -1591,5 +1591,80 @@ def test_theater_back_on_ends_curtain_call():
     print("  ✓ [Core] test_theater_back_on_ends_curtain_call PASSED")
 
 
+def test_pause_then_end_session_keeps_house_lights():
+    """Pausing and ending the session within the 4 s pause check: the check must not take
+    the house lights down on people leaving (2026-12-22)."""
+    setup_clean_environment()
+    state.set("binary_sensor.theater_in_use", "on")
+    state.set("sensor.theater_mode", "movie")
+    state.set("media_player.onn_pro", "on")
+    state._attrs["remote.onn_pro"] = {"current_activity": "com.stremio.one"}
+    state.set("sensor.theater_onn_playback", "paused")
+    house = ["light.theater_dimmer", "light.stairlights", "light.zigbee_basement_lights"]
+
+    def hook(seconds):
+        if state.get("pyscript.curtain_call_active") != "on":
+            state.set("pyscript.curtain_call_active", "on")
+            for entity in house:
+                state.set(entity, "on")
+            spy.clear()
+    mock_task.sleep_hook = hook
+    basement.theater_lighting_sync(var_name="sensor.theater_onn_playback", value="paused", old_value="playing")
+    assert state.get("pyscript.curtain_call_active") == "on", "FAIL: the pause check never waited!"
+    assert not _light_calls("turn_off") and not _light_calls("turn_on"), \
+        "FAIL: the pause check changed the house lights during curtain call!"
+    print("  ✓ [CurtainCall] test_pause_then_end_session_keeps_house_lights PASSED")
+
+
+def test_all_off_survives_an_offline_light():
+    """A light command that fails must not leave BLACKOUT_IN_PROGRESS set: the lights then
+    ignored the theater until a reload (2026-12-22). The other lights still go off."""
+    setup_clean_environment()
+    state.set("switch.bias_lights", "on")
+    real_light = builtins.light
+    builtins.light = _FailingDomain("light")
+    try:
+        basement.basement_all_off()
+    finally:
+        builtins.light = real_light
+    assert basement.BLACKOUT_IN_PROGRESS is False, "FAIL: all-off flag left set!"
+    assert spy.was_called("switch", "turn_off", "switch.bias_lights"), "FAIL: bias lights left on!"
+    print("  ✓ [Resilience] test_all_off_survives_an_offline_light PASSED")
+
+
+def test_all_off_cancelled_midway_clears_its_flag():
+    """Motion on the stairs can cancel all-off during its wait (it holds stair_timer)."""
+    setup_clean_environment()
+
+    class Cancelled(BaseException):
+        pass
+
+    def hook(seconds):
+        raise Cancelled()
+    mock_task.sleep_hook = hook
+    try:
+        basement.basement_all_off()
+    except Cancelled:
+        pass
+    finally:
+        mock_task.sleep_hook = None
+    assert basement.BLACKOUT_IN_PROGRESS is False, "FAIL: all-off flag left set after a cancel!"
+    print("  ✓ [Resilience] test_all_off_cancelled_midway_clears_its_flag PASSED")
+
+
+def test_power_sweep_leaves_lights_on_for_someone_sitting_still():
+    """The mmWave sees someone the stairs sensor can't: the sweep leaves the basement alone
+    but still sweeps the bedroom (2026-12-22)."""
+    for sensor in ("binary_sensor.theater_mmwave_sensor", "binary_sensor.mmwave_sensor_bar"):
+        setup_clean_environment()
+        state.set("binary_sensor.bottom_stairs", "off")
+        state.set("binary_sensor.basement_stairs_door_sensor", "off")
+        state.set(sensor, "on")
+        basement.post_power_restoration_sweep()
+        assert not spy.was_called("light", "turn_off", "light.theater_dimmer"), f"FAIL: swept with {sensor} on!"
+        assert spy.was_called("light", "turn_off", "light.zigbee_bedroom_lights"), "FAIL: bedroom not swept!"
+    print("  ✓ [PowerOutageSweep] test_power_sweep_leaves_lights_on_for_someone_sitting_still PASSED")
+
+
 if __name__ == "__main__":
     run_tests(globals(), "Basement lighting")

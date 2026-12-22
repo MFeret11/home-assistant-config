@@ -786,19 +786,36 @@ def _wait_projector_dark(timeout_s):
 # (dark, receiver off) and the remote's power button then turned it off (2026-11-01).
 
 
-def _cec_standby_burst(rounds=2, drop_receiver=True):
-    """Up to `rounds` tries: SLEEP the Onn (it sends CEC standby to the projector) if it's on,
-    then move the receiver to AUDIO1 and turn it off. Stops once the lamp draws under 0.5 A.
+_projector_standby_sent_at = -1e9  # time.monotonic() when _sleep_onn last sent standby
+
+
+def _sleep_onn():
+    """SLEEP the Onn, which sends CEC standby to the projector. Notes the time: the lamp
+    stays lit for ~15 s after it, so a new session can't take "lit" to mean "running"."""
+    global _projector_standby_sent_at
+    _projector_standby_sent_at = time.monotonic()
+    safe_service(remote.send_command, entity_id=ONN_REMOTE, command="SLEEP")
+
+
+def _cec_standby_burst(ending_seq, rounds=2):
+    """Up to `rounds` tries: SLEEP the Onn if it's on, then move the receiver to AUDIO1 and
+    turn it off. Stops once the lamp draws under 0.5 A, or when a new session starts.
     Never wakes an Onn that is already off, since a wake could light the projector again."""
     for _ in range(rounds):
         if safe_state_get(ONN_PRO) == "on":
-            safe_service(remote.send_command, entity_id=ONN_REMOTE, command="SLEEP")
+            _sleep_onn()
             task.sleep(1.0)
-        if drop_receiver and safe_state_get(RECEIVER) == "on":
+            if _session_seq != ending_seq:
+                return False
+        if safe_state_get(RECEIVER) == "on":
             safe_service(media_player.select_source, entity_id=RECEIVER, source="AUDIO1")
             task.sleep(0.5)
+            if _session_seq != ending_seq:
+                return False
             safe_service(media_player.turn_off, entity_id=RECEIVER)
             task.sleep(2.0)
+            if _session_seq != ending_seq:
+                return False
         if safe_float(safe_state_get(PROJECTOR_CURRENT), 99.0) < 0.5:
             return True
     return False
@@ -939,10 +956,16 @@ def _wake_projector():
 def _projector_wake_task(session):
     """Background part of _wake_projector. Mains off: turn them on (Direct Power On
     starts the projector). Mains on and lamp cold: cycle the mains. Lamp still
-    cooling: check every PROJECTOR_WAKE_CHECK_S, and cycle once it's cold. Gives up
-    if the session changes."""
+    cooling: check every PROJECTOR_WAKE_CHECK_S, and cycle once it's cold. Lamp lit but
+    standby just sent (a session started during the last one's shutdown): wait for it to
+    go out, then the same as cooling. Gives up if the session changes."""
     if _projector_lit():
-        return
+        standby_due_s = _projector_standby_sent_at + PROJECTOR_STANDBY_WAIT_S - time.monotonic()
+        if standby_due_s <= 0 or not _wait_projector_dark(standby_due_s):
+            return  # already running, and staying on
+        if not _wake_session_ok(session):
+            return
+        log.info("[Theater] The last session's standby put the projector out. Restarting it once it's cold.")
     if safe_state_get(PROJECTOR_SWITCH) != "on":
         _mark_mains_on()
         switch.turn_on(entity_id=PROJECTOR_SWITCH)  # Direct Power On
@@ -1328,7 +1351,7 @@ def _session_end_sequence():
         if _new_session_started(ending_seq):
             return
         if safe_state_get(ONN_PRO) == "on":
-            safe_service(remote.send_command, entity_id=ONN_REMOTE, command="SLEEP")
+            _sleep_onn()
     else:
         # Non-gaming: release foreground apps/tuner only if Onn is currently on
         if safe_state_get(ONN_PRO) == "on":
@@ -1338,7 +1361,7 @@ def _session_end_sequence():
         if _new_session_started(ending_seq):
             return
         if safe_state_get(ONN_PRO) == "on":
-            safe_service(remote.send_command, entity_id=ONN_REMOTE, command="SLEEP")
+            _sleep_onn()
 
     # 5b. Keep the receiver up until the projector acts on the Onn's CEC standby.
     # The projector takes ~15s; dropping the receiver sooner breaks the CEC path
@@ -1348,6 +1371,9 @@ def _session_end_sequence():
         # long game session the Onn sat awake on HDMI1, ignored SLEEP and the lamp
         # stayed lit. By now Batocera is shutting down, so the receiver moves to HDMI1
         # first and the Onn's wake and standby reach the projector.
+        # A movie started during that wait keeps the lamp lit too: leave it alone.
+        if _new_session_started(ending_seq):
+            return
         if safe_state_get(RECEIVER) == "on":
             log.warning("[Theater] Projector still lit after CEC standby. Waking the Onn to resend it.")
             if _gaming_on_hdmi2(prior_mode):
@@ -1355,7 +1381,9 @@ def _session_end_sequence():
                 task.sleep(1.0)
             safe_service(media_player.turn_on, entity_id=ONN_PRO)
             task.sleep(10)
-            safe_service(remote.send_command, entity_id=ONN_REMOTE, command="SLEEP")
+            if _new_session_started(ending_seq):
+                return
+            _sleep_onn()
             _wait_projector_dark(PROJECTOR_STANDBY_WAIT_S)
 
     if _new_session_started(ending_seq):
@@ -1366,7 +1394,9 @@ def _session_end_sequence():
         safe_service(media_player.select_source, entity_id=RECEIVER, source="AUDIO1")
         task.sleep(0.5)
 
-    _cec_standby_burst(rounds=2, drop_receiver=True)
+    _cec_standby_burst(ending_seq)
+    if _new_session_started(ending_seq):
+        return
 
     safe_service(media_player.turn_off, entity_id=RECEIVER)
     safe_service(media_player.turn_off, entity_id=RECEIVER_ZONE_2)

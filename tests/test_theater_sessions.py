@@ -1390,5 +1390,84 @@ def test_pc_desktop_does_not_force_game_mode_over_bluetooth():
     print("  ✓ [PC Gaming] test_pc_desktop_does_not_force_game_mode_over_bluetooth PASSED")
 
 
+def _end_session_then_press_movie(lamp_out_at):
+    """End a movie, then press Movie 6 s into the wait for the lamp. The lamp goes out
+    lamp_out_at seconds in (None: it ignores standby). Returns once everything has run."""
+    setup_clean_environment()
+    state.set("media_player.theater_receiver", "on")
+    state._attrs.setdefault("media_player.theater_receiver", {})["source"] = "HDMI1"
+    state.set("media_player.onn_pro", "on")
+    state.set("binary_sensor.theater_in_use", "on")
+    state.set("sensor.theater_mode", "movie")
+    state.set("switch.projector", "on")
+    state.set("sensor.projector_current", "1.9")
+    theater._projector_mains_on_at = -1e9  # it has been on for a long time
+    clock = {"s": 0.0, "pressed": False}
+
+    def hook(seconds):
+        clock["s"] += seconds
+        if lamp_out_at is not None and clock["s"] >= lamp_out_at + 60:
+            state.set("sensor.projector_current", "0.01")  # cooled down
+        elif lamp_out_at is not None and clock["s"] >= lamp_out_at:
+            state.set("sensor.projector_current", "0.3")   # lamp out, fans cooling it
+        if clock["s"] >= 6 and not clock["pressed"]:
+            clock["pressed"] = True
+            spy.clear()
+            theater.play_movie()
+            mock_task.run_deferred_tasks()  # the projector wake starts while the lamp still reads lit
+
+    mock_task.sleep_hook = hook
+    try:
+        theater.session_end_house_lights()
+        mock_task.run_deferred_tasks()
+    finally:
+        mock_task.sleep_hook = None
+        theater._projector_mains_on_at = 0.0
+    assert clock["pressed"], "FAIL: the test never pressed Movie!"
+
+
+def test_movie_during_shutdown_restarts_the_projector():
+    """Standby was already sent when Movie was pressed: the lamp still read as lit, so
+    nothing restarted the projector once it went out (2026-12-22)."""
+    _end_session_then_press_movie(lamp_out_at=15)
+    assert spy.was_called("switch", "turn_on", "switch.projector"), \
+        "FAIL: the projector went to standby under the new movie and nothing restarted it!"
+    assert state.get("sensor.theater_mode") == "movie", "FAIL: session end reset the new mode!"
+    print("  ✓ [Thermal] test_movie_during_shutdown_restarts_the_projector PASSED")
+
+
+def test_movie_during_shutdown_is_not_put_to_sleep():
+    """The lamp ignored the first standby: the retry must not sleep the Onn (or turn the
+    receiver off) under a movie started meanwhile (2026-12-22)."""
+    _end_session_then_press_movie(lamp_out_at=None)
+    assert not any(c["service"] == "send_command" and c["kwargs"].get("command") == "SLEEP"
+                   for c in spy.calls), "FAIL: standby resent under the new movie!"
+    assert not spy.was_called("media_player", "turn_off", "media_player.theater_receiver"), \
+        "FAIL: receiver turned off under the new movie!"
+    assert not spy.was_called("switch", "turn_off", "switch.projector"), "FAIL: mains cut with the lamp lit!"
+    print("  ✓ [Thermal] test_movie_during_shutdown_is_not_put_to_sleep PASSED")
+
+
+def test_movie_during_the_last_shutdown_steps_keeps_the_receiver():
+    """Movie pressed while the receiver is already being turned off."""
+    setup_clean_environment()
+    state.set("media_player.theater_receiver", "on")
+    state.set("sensor.theater_mode", "movie")
+    state.set("switch.projector", "on")
+    state.set("sensor.projector_current", "0.2")  # already dark
+
+    def hook(seconds):
+        if state._attrs.get("media_player.theater_receiver", {}).get("source") == "AUDIO1":
+            mock_task.sleep_hook = None
+            spy.clear()
+            theater.play_movie()
+    mock_task.sleep_hook = hook
+    theater.session_end_house_lights()
+    assert not spy.was_called("media_player", "turn_off", "media_player.theater_receiver"), \
+        "FAIL: receiver turned off under the new movie!"
+    assert state.get("sensor.theater_mode") == "movie", "FAIL: session end reset the new mode!"
+    print("  ✓ [Thermal] test_movie_during_the_last_shutdown_steps_keeps_the_receiver PASSED")
+
+
 if __name__ == "__main__":
     run_tests(globals(), "Theater sessions")
