@@ -29,8 +29,10 @@ card_mod:
     .: |
       ha-card {
         padding: 2px 16px;
-        font-size: 16px;
+        font-size: 18px;
       }
+      /* Less padding than usual, so the bigger logos don't make the card taller. */
+      ha-markdown { padding: 15px 14px 14px !important; }
     # Table cells sit inside ha-markdown's shadow root. The markdown card strips class
     # attributes, so style by tag: first td = teams (span = score), last td = time
     # (small = TV network).
@@ -38,7 +40,8 @@ card_mod:
       table { width: 100%; border-collapse: collapse; margin: 0; }
       td { border: none !important; padding: 1px 0 !important; vertical-align: middle; }
       td:first-child { font-weight: 600; }
-      td:first-child img { vertical-align: middle; }
+      td:first-child { white-space: nowrap; }
+      td:first-child img { height: 28px; width: auto; vertical-align: middle; }
       td:first-child span { opacity: 0.6; font-weight: 400; padding: 0 4px; }
       td:last-child { text-align: right; white-space: nowrap; }
-      td:last-child small { font-size: 12px; opacity: 0.7; }
+      td:last-child small { font-size: 15px; opacity: 0.7; }
