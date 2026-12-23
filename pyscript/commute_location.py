@@ -13,9 +13,9 @@
 # the service on this machine, which keeps it in memory; nothing is logged.
 #
 # A second feed goes to the service's trip tracker (/api/trip/location) from
-# 5 AM to 11 PM on office days. The tracker follows each trip door to door and,
-# for now, only logs its stages (docker logs good-morning-dashboard); the cards
-# and pushes still use the first feed alone.
+# 5 AM to 11 PM on office days. The tracker follows each trip door to door, and
+# drives the cards and pushes while one is under way; the first feed serves the
+# service's fallback for when it isn't.
 
 LOCATION = "sensor.partner_location"
 HEADING_HOME = "binary_sensor.partner_heading_home"  # left work, not home yet

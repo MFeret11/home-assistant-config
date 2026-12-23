@@ -32,9 +32,9 @@ template:
         state: "{{ 'morning' if now().weekday() < 5 and 6 <= now().hour < 9 else 'day' }}"
 
   - binary_sensor:
-      # Train-home card: on once the commuter leaves work
-      # (binary_sensor.partner_heading_home), whatever the time, until they're
-      # home. Without a live location (tracker unavailable or silent for 30
+      # Train-home card: on while the transit service is following a trip home,
+      # whatever the time, until they're home. If the service can't be reached,
+      # binary_sensor.partner_heading_home stands in for that. Without a live location (tracker unavailable or silent for 30
       # minutes) it falls back to the fixed hours: 4-6 PM, or from 2 PM on
       # work-from-home days.
       - name: Kitchen Show PM Commute
@@ -49,8 +49,10 @@ template:
           {% set fixed_hours = is_state('binary_sensor.septa_pm_window', 'on')
              or (is_state('binary_sensor.working_from_home', 'on')
                  and now().weekday() < 5 and now().hour in [14, 15]) %}
-          {{ not home and (is_state('binary_sensor.partner_heading_home', 'on')
-             or (not live and fixed_hours)) }}
+          {% set service_down = states('sensor.septa_commute') in ['unknown', 'unavailable'] %}
+          {{ state_attr('sensor.septa_commute', 'trip_direction') == 'to_home'
+             or (not home and ((service_down and is_state('binary_sensor.partner_heading_home', 'on'))
+                               or (not live and fixed_hours))) }}
 
       # Mornings: the tablet's screen stays on (pyscript/kitchen_tablet.py)
       # through the weekday morning layout, 6-9 AM, whether or not anyone

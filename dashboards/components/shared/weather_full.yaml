@@ -1,8 +1,8 @@
-# Weather card (daytime: adds the next five days, except while the train-home
+# Weather card (daytime: adds the next five days, except while a train
 # card is showing, so the page still fits one screen). Markup: custom_templates/kitchen.jinja weather_panel().
 type: markdown
 content: >-
-  {% from 'kitchen.jinja' import weather_panel %}{{ weather_panel(not is_state('binary_sensor.kitchen_show_pm_commute', 'on')) }}
+  {% from 'kitchen.jinja' import weather_panel %}{{ weather_panel(not (is_state('binary_sensor.kitchen_show_pm_commute', 'on') or is_state('binary_sensor.septa_am_window', 'on'))) }}
 grid_options:
   columns: full
   rows: auto

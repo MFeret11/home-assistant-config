@@ -74,7 +74,9 @@ content: >-
 
     {{ alerts }}
 
-    {% if c.get('rider_on_train') %}
+    {% if c.get('trip_stage_text') %}
+    <ha-icon icon="mdi:map-marker"></ha-icon> {{ c.get('trip_stage_text') }}
+    {% elif c.get('rider_on_train') %}
     <ha-icon icon="mdi:map-marker"></ha-icon> On train {{ c.get('rider_on_train') }} now
     {% endif %}
 

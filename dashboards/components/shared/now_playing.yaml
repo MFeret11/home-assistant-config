@@ -14,9 +14,12 @@ visibility:
   - condition: state
     entity: media_player.whole_house_spotify
     state: playing
-  # No room beside the train-home card.
+  # No room beside a train card.
   - condition: state
     entity: binary_sensor.kitchen_show_pm_commute
+    state_not: "on"
+  - condition: state
+    entity: binary_sensor.septa_am_window
     state_not: "on"
 grid_options:
   columns: full

@@ -1,5 +1,6 @@
 # Morning train card (kitchen tablet and Home). The normal case reads
-# "Leave in N min" in big type, with the leave-by time and train under it;
+# "Leave in N min" in big type, with the leave-by time and train under it, then
+# "Arrives 8:12" and where they are once they have left (the service's trip tracker);
 # problems (no data, cancelled, stalled) get a smaller heading.
 # Minutes count down from leave_by_time with the clock, so they stay right
 # between sensor updates. The service switches to the next train once
@@ -51,6 +52,10 @@ content: >-
     ## <ha-icon icon="mdi:alert"></ha-icon> Connection stalled
 
     ### Train {{ c.get('connection_train') }} stopped at {{ c.get('connection_current_stop') or 'its last stop' }} (~{{ c.get('connection_stall_minutes', 0) }}m)
+  {% elif c.get('trip_direction') == 'to_work' %}
+    # Arrives {{ (c.get('actual_arrival_time') or '—') | replace('AM', '') | replace('PM', '') }}
+
+    <ha-icon icon="mdi:map-marker"></ha-icon> {{ c.get('trip_stage_text') }}
   {% elif c.get('rider_on_train') and c.get('rider_on_train') == c.get('origin_train') %}
     ## <ha-icon icon="mdi:train"></ha-icon> On train {{ c.get('origin_train') }}
 
@@ -93,7 +98,7 @@ content: >-
     {% else %}
     <ha-icon icon="mdi:check-circle"></ha-icon> On time · arrive {{ c.get('actual_arrival_time') }}
     {% endif %}
-    {% if backup %}
+    {% if backup and c.get('trip_direction') != 'to_work' %}
     Next train after this one: {{ backup }}
     {% endif %}
   {% endif %}

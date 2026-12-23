@@ -152,7 +152,7 @@ Template sensors that hold logic the dashboards used to repeat inline. Cards rea
 - `sensor.kitchen_today_events` (`packages/kitchen_display.yaml`): today's events for the morning card; `countdowns` lists events in the next 30 days whose description holds `countdown:N`, while they are N days away or less; `agenda` holds today plus every day with events in the next 14 days (holidays included) for the kitchen agenda card.
 - `binary_sensor.kitchen_morning_wake` (`packages/kitchen_display.yaml`): kitchen tablet screen in the morning, 6-9 AM on weekdays whether or not anyone commutes, 8-11 AM on weekends.
 - `binary_sensor.kitchen_evening_wake` (`packages/kitchen_display.yaml`): kitchen tablet screen on, 4-8 PM every day.
-- `binary_sensor.kitchen_show_pm_commute` (`packages/kitchen_display.yaml`): shows the train-home card once the commuter has left work (`binary_sensor.partner_heading_home`) until they're home. Without a live location it falls back to fixed hours.
+- `binary_sensor.kitchen_show_pm_commute` (`packages/kitchen_display.yaml`): shows the train-home card while the transit service is following a trip home (`trip_direction` on `sensor.septa_commute`), or once `binary_sensor.partner_heading_home` is on if the service can't be reached. Without a live location it falls back to fixed hours.
 - `switch.kitchen_tablet_mains`: the kitchen tablet's charger plug. `pyscript/kitchen_tablet.py` switches it to hold the battery around 70-80%.
 - `switch.front_porch_xmas_light_plug`: front porch Christmas lights (Gosund WP3, Tuya Local). `pyscript/xmas_lights.py` turns it on at sunset in season and off at 23:59.
 - `sensor.big_tablet_battery_level`: the kitchen tablet's battery level (Companion app).

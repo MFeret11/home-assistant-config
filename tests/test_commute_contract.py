@@ -75,6 +75,7 @@ EXPECTED_COMMUTE_ATTRIBUTES = {
     "missed_connection", "planned_connection_cancelled", "planned_connection_train",
     "backup_train_departure", "data_stale", "service_alerts", "alerts_unavailable",
     "rider_on_train", "rider_home", "rider_location_age_minutes",
+    "trip_direction", "trip_stage", "trip_stage_text", "trip_reached_work",
 }
 
 EXPECTED_WEATHER_ATTRIBUTES = {
@@ -335,6 +336,12 @@ def test_commute_card_rendering_matrix():
     assert "has left" in gone and "Leave by" not in gone, gone
     home = _render(cards["pm"]["content"], "ok", {**BASE, "rider_home": True})
     assert 'mdi:home"></ha-icon> Home' in home and "Train " not in home, home
+    # A tracked trip: where they are, in the service's words.
+    trip = {**BASE, "trip_direction": "to_home", "trip_stage_text": "Waiting for the 5:10PM"}
+    assert "Waiting for the 5:10PM" in _render(cards["pm"]["content"], "ok", trip)
+    trip = {**BASE, "trip_direction": "to_work", "trip_stage_text": "On train 1001", "actual_arrival_time": "8:12AM"}
+    out = _render(cards["am"]["content"], "ok", trip)
+    assert "# Arrives 8:12\n" in out and "On train 1001" in out and "Leave" not in out, out
     print("    ✓ Rider location")
 
     # When they'll be home is the PM card's headline, except when the train

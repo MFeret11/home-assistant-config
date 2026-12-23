@@ -1,5 +1,7 @@
-# Rest of the day: clock, train home, full weather and its song, music.
+# Rest of the day: clock, train card (a late trip to work, or the trip home),
+# full weather and its song, music.
 - !include clock.yaml
+- !include commute_am.yaml
 - !include commute_pm.yaml
 - !include weather_full.yaml
 - !include weathertunes.yaml
