@@ -1,7 +1,12 @@
-# Rest of the day: game cards (game days only), the next two weeks, chores, and
-# the on-demand "Trains to the city" button with its answer below it.
+# Rest of the day: game cards (game days only), the next two weeks, where
+# whoever is away is, chores, and the on-demand "Trains to the city" button with
+# its answer below it. The map is here because the train card, which is up at the
+# same time, already fills the left column.
 - !include games.yaml
 - !include agenda.yaml
+- !include away_map_partner.yaml
+- !include away_map_me.yaml
+- !include away_map_both.yaml
 - !include chores.yaml
 - !include city_trains_button.yaml
 - !include city_trains.yaml

@@ -249,6 +249,7 @@ template:
                       'title': e.summary | truncate(60, true, '…', 0),
                       'time': '' if all_day else (as_datetime(e.start) | as_local).strftime('%-I:%M %p'),
                       'sort': '00:00' if all_day else (as_datetime(e.start) | as_local).strftime('%H:%M'),
+                      'end': '' if all_day else e.end,
                       'who': who.get(k, '') }] %}
                   {% endif %}
                 {% endfor %}
@@ -294,6 +295,7 @@ template:
                 {% endif %}
                 {% set ns.evs = ns.evs + [{
                   'date': day | string, 'sort': sort, 'time': time,
+                  'end': '' if 'T' not in e.start else e.end,
                   'title': e.summary | truncate(48, true, '…', 0),
                   'who': who.get(k, '') }] %}
               {% endfor %}

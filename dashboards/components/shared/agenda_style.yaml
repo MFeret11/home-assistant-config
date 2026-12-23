@@ -22,6 +22,9 @@
   font { display: block; border-radius: 2px; background: currentColor; }
   td p { margin: 0 !important; font-size: 19px; line-height: 1.25; color: #ececec; }
   td p small { display: block; font-size: 15px; color: #9b9da2; font-variant-numeric: tabular-nums; }
+  /* A finished event (kitchen.jinja wraps it in <s>): dimmed, not struck out. */
+  td p s { text-decoration: none; }
+  td > div:has(s) { opacity: 0.45; }
   td em { font-style: normal; font-size: 18px; color: #8d8f94; padding-left: 2px; }
   td > small { display: block; margin: 6px 0 0 16px; font-size: 15px; color: #8d8f94; }
   /* Free days under this week: a small label, then each day as a soft green pill. */

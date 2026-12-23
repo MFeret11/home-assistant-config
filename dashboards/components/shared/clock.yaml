@@ -1,24 +1,39 @@
-type: custom:mushroom-title-card
-title: "{{ now().strftime('%-I:%M %p') }}"
-subtitle: "{{ now().strftime('%A, %B %-d') }}"
+# Day clock for the kitchen tablet (day_left.yaml), in the same display face as
+# the morning's clock_morning.yaml. The date sits beside the time, so the clock
+# can be big without taking more height.
+type: markdown
+content: >-
+  <h1>{{ now().strftime('%-I:%M') }}<small>{{ now().strftime('%p') }}</small></h1>
+  <p>{{ now().strftime('%A') }}<br>{{ now().strftime('%B %-d') }}</p>
 grid_options:
-  rows: auto
   columns: full
-alignment: start
+  rows: auto
 card_mod:
-  style: |
-    ha-card {
-      padding: 4px 0 2px 0;
-    }
-    ha-card h1.title {
-      font-size: 52px !important;
-      line-height: 1.05 !important;
-      font-weight: 700;
-      letter-spacing: -0.03em;
-    }
-    ha-card h2.subtitle {
-      font-size: 20px !important;
-      line-height: 1.2 !important;
-      opacity: 0.85;
-      font-weight: 500;
-    }
+  style:
+    .: |
+      ha-card {
+        background: none !important;
+        border: none !important;
+        box-shadow: none !important;
+        padding: 0 8px 4px !important;
+      }
+      ha-markdown { padding: 0 !important; }
+    ha-markdown $: |
+      ha-markdown-element { display: flex; align-items: center; justify-content: space-between; }
+      h1 {
+        font-family: var(--house-font-display);
+        font-size: 88px;
+        font-weight: 500;
+        line-height: 1;
+        letter-spacing: -0.03em;
+        font-variant-numeric: tabular-nums;
+        margin: 0 !important;
+      }
+      h1 small {
+        font-size: 26px;
+        font-weight: 500;
+        letter-spacing: 0;
+        color: var(--house-muted);
+        margin-left: 8px;
+      }
+      p { font-size: 22px; line-height: 1.3; text-align: right; color: var(--house-muted); margin: 0 !important; }

@@ -192,13 +192,18 @@
     with no blank lines, or markdown would break it up. -#}
 {%- set CAL_COLORS = {'matt': '#4fc3f7', 'partner': '#f48fb1', 'family': '#81c784',
                       'birthday': '#ffb74d', 'holiday': '#b0bec5'} -%}
-{#- How many events fit on the tablet under the game card; later days are dropped. -#}
+{#- How many events fit on the tablet under the game card; later days are dropped.
+    Fewer while the away map (away_map_*.yaml) sits below the agenda. -#}
 {%- set AGENDA_MAX_EVENTS = 6 -%}
+{%- set AGENDA_MAX_EVENTS_WITH_MAP = 4 -%}
 {%- set AGENDA_DAY_MAX = 3 -%}
+{#- A finished event's row is wrapped in <s>, which the card styles draw dimmed
+    (no strike-through). `end` is empty for all-day events. -#}
 {%- macro _agenda_row(label, date, evs, extra) -%}
 <tr><th><small>{{ label }}</small>{{ date.day }}</th><td>
   {%- for e in evs -%}
-<div><font color="{{ CAL_COLORS.get(e.who, '#9e9e9e') }}"></font><p><small>{{ e.time }}</small>{{ e.title }}</p></div>
+  {%- set done = e.get('end') and as_datetime(e.end) <= now() -%}
+<div><font color="{{ CAL_COLORS.get(e.who, '#9e9e9e') }}"></font><p>{% if done %}<s>{% endif %}<small>{{ e.time }}</small>{{ e.title }}{% if done %}</s>{% endif %}</p></div>
   {%- endfor -%}
   {%- if not evs %}<em>Nothing on the calendar</em>{% endif -%}
   {%- if extra %}<small>+{{ extra }} more</small>{% endif -%}
@@ -209,7 +214,9 @@
   {%- set week_end = today + timedelta(days=7) -%}
   {%- set first = (days | selectattr('date', 'eq', today | string) | first) or {'events': []} -%}
   {%- set today_shown = first.events[:AGENDA_DAY_MAX] -%}
-  {%- set ns = namespace(left=AGENDA_MAX_EVENTS - today_shown | length, this_week='', next_week='', busy=[]) -%}
+  {%- set map_up = is_state('binary_sensor.partner_away', 'on') or is_state('binary_sensor.me_away', 'on') -%}
+  {%- set max_events = AGENDA_MAX_EVENTS_WITH_MAP if map_up else AGENDA_MAX_EVENTS -%}
+  {%- set ns = namespace(left=max_events - today_shown | length, this_week='', next_week='', busy=[]) -%}
   {%- for d in days if d.date > today | string -%}
     {%- set date = strptime(d.date, '%Y-%m-%d').date() -%}
     {%- set shown = d.events[:[AGENDA_DAY_MAX, ns.left] | min] -%}
@@ -230,6 +237,44 @@
   {%- if free.days | length == 6 %}<p>Nothing else this week</p>
   {%- elif free.days %}<p><small>Free</small>{% for d in free.days %}<b>{{ d }}</b>{% endfor %}</p>{% endif -%}
   {%- if ns.next_week %}<h4>Next week</h4><table>{{ ns.next_week }}</table>{% endif -%}
+{%- endmacro -%}
+
+{#- Height in pixels for the day page's away map (away_map_*.yaml): whatever the
+    right column has left on the tablet's 760 px screen, once the cards around
+    it are counted. The heights below were measured on the tablet layout; update
+    them if those cards change size. Never smaller than MAP_MIN. -#}
+{%- set MAP_COLUMN = 748 -%}
+{%- set MAP_MIN = 120 -%}
+{%- set CARD_GAP = 8 -%}
+{%- macro away_map_height() -%}
+  {%- set today = now().date() -%}
+  {%- set days = state_attr('sensor.kitchen_today_events', 'agenda') or [] -%}
+  {%- set ns = namespace(used=24, left=AGENDA_MAX_EVENTS_WITH_MAP, this_week=0, next_week=0, events=0) -%}
+  {#- Agenda: its heading and today's band, then one row per later day. -#}
+  {%- set first = (days | selectattr('date', 'eq', today | string) | first) or {'events': []} -%}
+  {%- set n_today = [first.events | length, AGENDA_DAY_MAX] | min -%}
+  {%- set ns.left = ns.left - n_today -%}
+  {%- for d in days if d.date > today | string -%}
+    {%- set shown = [d.events | length, AGENDA_DAY_MAX, ns.left] | min -%}
+    {%- if shown > 0 -%}
+      {%- set ns.left = ns.left - shown -%}
+      {%- set ns.events = ns.events + shown - 1 -%}
+      {%- if d.date < (today + timedelta(days=7)) | string %}{% set ns.this_week = ns.this_week + 1 %}{% else %}{% set ns.next_week = ns.next_week + 1 %}{% endif -%}
+    {%- endif -%}
+  {%- endfor -%}
+  {%- set ns.used = ns.used + 123 + 54 * ([n_today, 1] | max - 1) + 54 * ns.events
+      + 72 * (ns.this_week + ns.next_week) + 48 + (30 if ns.next_week else 0) + CARD_GAP -%}
+  {#- The cards above and below it. -#}
+  {%- set games = ['eagles', 'sixers', 'phillies', 'flyers'] | select('in', [
+      'eagles' if is_state('binary_sensor.eagles_game_soon', 'on'), 'sixers' if is_state('binary_sensor.sixers_game_soon', 'on'),
+      'phillies' if is_state('binary_sensor.phillies_game_soon', 'on'), 'flyers' if is_state('binary_sensor.flyers_game_soon', 'on')]) | list | length -%}
+  {%- if games %}{% set ns.used = ns.used + 24 + 40 * games + CARD_GAP %}
+  {%- elif states('sensor.home_keeper_tasks') | int(0) > 0 %}{% set ns.used = ns.used + 60 + CARD_GAP %}{% endif -%}
+  {%- set ns.used = ns.used + 72 + CARD_GAP -%}{#- the "Trains to the city" button -#}
+  {%- if states('sensor.city_trains') in ['ready', 'error'] %}{% set ns.used = ns.used + 240 %}{% endif -%}
+  {%- if states('sensor.house_attention') | int(0) > 0 %}{% set ns.used = ns.used + 70 %}{% endif -%}
+  {%- if is_state('binary_sensor.weather_alert_showing', 'on') %}{% set ns.used = ns.used + 90 %}{% endif -%}
+  {{- [MAP_COLUMN - ns.used, MAP_MIN] | max -}}
 {%- endmacro -%}
 
 {#- Morning event cards (today_events.yaml; on Fridays weekend_events.yaml),

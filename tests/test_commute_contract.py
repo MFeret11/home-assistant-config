@@ -255,13 +255,13 @@ SCENARIOS = [
      "Misses the planned connection", "Missed connection"),
     ("Tight connection", "at_risk", {"at_risk": True}, "Tight connection", "Tight connection"),
     ("Delayed 10 min", "delayed", {"total_delay_minutes": 10, "delayed": True},
-     "10 min late", "Delayed 10 min"),
-    ("Minor delay", "ok", {"total_delay_minutes": 4}, "4 min late", "Delayed 4 min"),
+     "10 min late", "**10 min late**"),
+    ("Minor delay", "ok", {"total_delay_minutes": 4}, "4 min late", "**4 min late**"),
     ("Stale data", "ok", {"data_stale": True}, "few minutes ago", "few minutes ago"),
     ("Line alert", "alert", {"service_alerts": ["Line A: Suspended near Center Station"]},
      'alert-circle-outline"></ha-icon> Line A: Suspended near Center Station', 'alert-circle-outline"></ha-icon> Line A: Suspended near Center Station'),
     ("Line alert never reads as on time", "alert", {"service_alerts": ["Line A: Suspended"]},
-     "check the alert above", '# <ha-icon icon="mdi:alert-circle-outline"></ha-icon> Service alert'),
+     "check the alert above", "check the alert below"),
     ("Line alert while SEPTA is down", "error",
      {"error": "SEPTA trip data unavailable", "service_alerts": ["Line A: Suspended"]},
      'alert-circle-outline"></ha-icon> Line A: Suspended', 'alert-circle-outline"></ha-icon> Line A: Suspended'),
@@ -337,8 +337,15 @@ def test_commute_card_rendering_matrix():
     assert 'mdi:home"></ha-icon> Home' in home and "Train " not in home, home
     print("    ✓ Rider location")
 
-    # The AM card uses the House theme's red; the PM card its own.
-    reds = {"am": "var(--house-alert) 24%", "pm": "rgba(244, 67, 54, 0.4)"}
+    # When they'll be home is the PM card's headline, except when the train
+    # they'd take is cancelled: then there is no arrival to promise.
+    assert "# Home by 6:15\n" in _render(cards["pm"]["content"], "ok", BASE)
+    for overrides in ({"is_cancelled": True}, {"connection_cancelled": True}):
+        assert "Home by" not in _render(cards["pm"]["content"], "cancelled", {**BASE, **overrides})
+    print("    ✓ Home-by headline")
+
+    # Both cards use the House theme's red.
+    reds = {"am": "var(--house-alert) 24%", "pm": "var(--house-alert) 24%"}
     alert = {**BASE, "service_alerts": ["Line A: Suspended"]}
     for window, red in reds.items():
         style = cards[window]["card_mod"]["style"]["."]
@@ -347,7 +354,7 @@ def test_commute_card_rendering_matrix():
     print("    ✓ Card turns red for a line alert")
 
     # The status heading comes first and the alert text sits under it.
-    for window, heading in (("am", "Leave in"), ("pm", "Service alert")):
+    for window, heading in (("am", "Leave in"), ("pm", "Home by")):
         text = _render(cards[window]["content"], "alert", alert)
         assert text.index(heading) < text.index("Line A: Suspended"), text
     print("    ✓ Alerts sit under the heading")

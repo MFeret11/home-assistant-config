@@ -7,11 +7,11 @@ entities:
     name: !include ../../private/me_name.yaml
 default_zoom: 14
 theme_mode: auto
-# A fixed height (rows 2), the same as the WeatherTunes card: in the day layout the map
-# takes that card's slot, so the page still fits one screen.
+# As tall as the room left in its column (kitchen.jinja away_map_height()), so a
+# quiet calendar means a bigger map; 120px in the morning layout.
 grid_options:
   columns: full
-  rows: 2
+  rows: auto
 visibility:
   - condition: state
     entity: binary_sensor.me_away
@@ -19,11 +19,24 @@ visibility:
   - condition: state
     entity: binary_sensor.partner_away
     state: "off"
-# A wall display: no zoom, info or reset-focus buttons. The map draws with
-# MapLibre (Leaflet as a fallback); #buttons is the card's own reset button.
+# Drag to look around; the one button left is the card's own (#buttons), which
+# goes back to whoever is away. No zoom or info buttons: pinch zooms. The map
+# draws with MapLibre (Leaflet as a fallback).
 card_mod:
   style:
     .: |
-      #buttons, #buttons ha-icon-button { display: none !important; }
+      {% from 'kitchen.jinja' import away_map_height %}
+      ha-card { height: {{ 120 if is_state('sensor.kitchen_display_mode', 'morning') else away_map_height() | int }}px !important; }
+      #root { height: 100% !important; padding-bottom: 0 !important; }
+      /* Up in the corner, where the hidden zoom buttons would be. */
+      #buttons, #buttons ha-icon-button { top: 4px !important; }
+    # The name tag: a pill as wide as the name, instead of a fixed circle.
+    ha-map $ ha-entity-marker $: |
+      .marker {
+        width: auto !important; height: 30px !important;
+        margin-top: 18px;  /* it is 18px shorter than the circle: keep it by the spot */
+        padding: 0 12px; border-radius: 999px !important;
+        font-size: 16px !important; white-space: nowrap;
+      }
     ha-map $: |
       .maplibregl-control-container, .leaflet-control-container, ha-icon-button { display: none !important; }

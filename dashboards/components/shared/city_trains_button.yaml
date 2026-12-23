@@ -19,11 +19,19 @@ hold_action:
   action: none
 grid_options:
   columns: full
-  rows: 1
+  rows: auto
 card_mod:
   style: |
-    /* No top/bottom padding: the card is one fixed row and Mushroom adds its own,
-       so any more cuts off the second line. */
+    /* Sized to read and tap on a wall display. */
     ha-card {
-      padding: 0 16px !important;
+      padding: 8px 16px !important;
+      --tile-info-primary-font-size: 20px;
+      --tile-info-primary-line-height: 26px;
+      --tile-info-secondary-font-size: 16px;
+      --tile-info-secondary-line-height: 22px;
+      --ha-tile-info-primary-font-size: 20px;
+      --ha-tile-info-primary-line-height: 26px;
+      --ha-tile-info-secondary-font-size: 16px;
+      --ha-tile-info-secondary-line-height: 22px;
+      --tile-icon-size: 44px;
     }

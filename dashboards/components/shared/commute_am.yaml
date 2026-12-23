@@ -149,12 +149,12 @@ card_mod:
         font-size: 34px !important; font-weight: 600; line-height: 1.1;
         margin: 0 0 6px 0 !important;
       }
-      h2 ha-icon { --mdc-icon-size: 32px; vertical-align: -4px; margin-right: 8px; }
+      h2 ha-icon { --mdc-icon-size: 32px; vertical-align: 1px; margin-right: 8px; }
       h3 { font-size: 20px !important; font-weight: 400; color: var(--house-muted); margin: 0 0 10px 0 !important; }
       h3 b, h3 strong { color: var(--house-text); font-weight: 600; }
       p { margin: 4px 0 !important; color: var(--house-text); }
       /* Status icons, picked by icon name (markdown drops class and style). */
-      ha-icon { --mdc-icon-size: 22px; vertical-align: -3px; margin-right: 6px; }
+      ha-icon { --mdc-icon-size: 22px; vertical-align: 1px; margin-right: 6px; }
       h1 ha-icon { --mdc-icon-size: 44px; vertical-align: -4px; margin-right: 8px; }
       ha-icon[icon="mdi:check-circle"] { color: var(--house-good); }
       ha-icon[icon="mdi:clock-alert-outline"], ha-icon[icon="mdi:alert"] { color: var(--house-warn); }
