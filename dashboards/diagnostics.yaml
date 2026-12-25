@@ -531,14 +531,31 @@ views:
             heading: Chores
             icon: mdi:clipboard-text-clock
           # Home Keeper (HACS): recurring house chores with completion history.
-          - type: custom:home-keeper-card
-            filter: all
-            sort: due
-            group_by: none
+          # The stack is only there to style the card: the card redraws itself and
+          # loses its own card_mod. The styles put its buttons beside the chips
+          # instead of on their own line, so more chores fit on the screen.
+          - type: vertical-stack
             # Tall enough for a few chores at once; the rest scroll.
             grid_options:
               columns: full
               rows: 10
+            card_mod:
+              style:
+                .: |
+                  :host, #root { height: 100%; }
+                  #root > * { height: 100%; }
+                home-keeper-card $: |
+                  .hk-row {
+                    position: relative;
+                    flex-wrap: nowrap !important;
+                  }
+                  .hk-chips { padding-right: 144px; }
+                  .hk-acts { position: absolute; right: 4px; bottom: 0; }
+            cards:
+              - type: custom:home-keeper-card
+                filter: all
+                sort: due
+                group_by: none
           # Car chores (Acura TL) count miles from this number; update it now and then.
           - type: entities
             entities:
@@ -586,27 +603,27 @@ views:
               - type: custom:template-entity-row
                 entity: sensor.vaculina_main_brush_left
                 name: Main Brush
-                state: "{{ states('sensor.vaculina_main_brush_left') }}% · {{ states('sensor.vaculina_main_brush_time_left') }}h"
+                state: "{{ states('sensor.vaculina_main_brush_left') }}% · {{ states('sensor.vaculina_main_brush_time_left') | round(0, default='?') }}h"
               - type: custom:template-entity-row
                 entity: sensor.vaculina_side_brush_left
                 name: Side Brush
-                state: "{{ states('sensor.vaculina_side_brush_left') }}% · {{ states('sensor.vaculina_side_brush_time_left') }}h"
+                state: "{{ states('sensor.vaculina_side_brush_left') }}% · {{ states('sensor.vaculina_side_brush_time_left') | round(0, default='?') }}h"
               - type: custom:template-entity-row
                 entity: sensor.vaculina_filter_left
                 name: Filter
-                state: "{{ states('sensor.vaculina_filter_left') }}% · {{ states('sensor.vaculina_filter_time_left') }}h"
+                state: "{{ states('sensor.vaculina_filter_left') }}% · {{ states('sensor.vaculina_filter_time_left') | round(0, default='?') }}h"
               - type: custom:template-entity-row
                 entity: sensor.vaculina_sensor_dirty_left
                 name: Sensor Cleaning
-                state: "{{ states('sensor.vaculina_sensor_dirty_left') }}% · {{ states('sensor.vaculina_sensor_dirty_time_left') }}h"
+                state: "{{ states('sensor.vaculina_sensor_dirty_left') }}% · {{ states('sensor.vaculina_sensor_dirty_time_left') | round(0, default='?') }}h"
               - type: custom:template-entity-row
                 entity: sensor.vaculina_wheel_dirty_left
                 name: Wheel Cleaning
-                state: "{{ states('sensor.vaculina_wheel_dirty_left') }}% · {{ states('sensor.vaculina_wheel_dirty_time_left') }}h"
+                state: "{{ states('sensor.vaculina_wheel_dirty_left') }}% · {{ states('sensor.vaculina_wheel_dirty_time_left') | round(0, default='?') }}h"
               - type: custom:template-entity-row
                 entity: sensor.vaculina_scale_inhibitor_left
                 name: Scale Inhibitor
-                state: "{{ states('sensor.vaculina_scale_inhibitor_left') }}% · {{ states('sensor.vaculina_scale_inhibitor_time_left') }}h"
+                state: "{{ states('sensor.vaculina_scale_inhibitor_left') }}% · {{ states('sensor.vaculina_scale_inhibitor_time_left') | round(0, default='?') }}h"
               # Tap after replacing or cleaning a part; the confirmation prevents stray resets.
               - type: section
                 label: Reset After Replacing

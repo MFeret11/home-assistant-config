@@ -108,14 +108,26 @@ cards:
             type: source
             id: HDMI3
       card_mod:
-        style: |
-          ha-card {
-            contain: content !important;
-            border-radius: 16px !important;
-            background: var(--house-raised) !important;
-            border: none !important;
-            margin: 2px 0 !important;
-          }
+        style:
+          .: |
+            ha-card {
+              contain: content !important;
+              border-radius: 16px !important;
+              background: var(--house-raised) !important;
+              border: none !important;
+              margin: 2px 0 !important;
+            }
+          # The source buttons: flat and rounded like the mode tiles; the
+          # source in use ([color]) is tinted with the accent.
+          mmp-shortcuts $: |
+            .mmp-shortcuts__button {
+              border-radius: 12px !important;
+              background: var(--house-raised) !important;
+              box-shadow: none !important;
+            }
+            .mmp-shortcuts__button[color] {
+              background: color-mix(in srgb, var(--house-accent) 30%, var(--house-raised)) !important;
+            }
 
   # --- ROW 3: CURTAIN CALL ---
   - type: conditional

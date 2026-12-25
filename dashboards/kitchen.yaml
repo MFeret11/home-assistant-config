@@ -6,7 +6,7 @@ kiosk_mode:
       hide_sidebar: true
 views:
   # Live page. sensor.kitchen_display_mode (packages/kitchen_display.yaml) picks
-  # the layout: "morning" on weekdays 6-9 AM shows only commute, weather and
+  # the layout: "morning" on commute days 6-9 AM shows only commute, weather and
   # today's events; "day" shows the rest. Cards are in components/shared/.
   - title: Kitchen Kiosk
     path: kitchen-kiosk

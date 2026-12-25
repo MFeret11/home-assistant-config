@@ -23,13 +23,16 @@ template:
           key: >-
             {{ (states('sensor.weather_alert') ~ ' | ' ~ states('sensor.weather_alert_count'))[:255] }}
 
-  # morning: weekdays 6-9 AM, only commute, weather and today's events.
-  # day: everything else.
+  # morning: 6-9 AM on commute days, only commute, weather and today's events.
+  # day: everything else, holidays included (commute_day comes from the transit
+  # service; a missing value counts as a commute day).
   - sensor:
       - name: Kitchen Display Mode
         unique_id: kitchen_display_mode
         icon: mdi:tablet-dashboard
-        state: "{{ 'morning' if now().weekday() < 5 and 6 <= now().hour < 9 else 'day' }}"
+        state: >-
+          {{ 'morning' if now().weekday() < 5 and 6 <= now().hour < 9
+             and state_attr('sensor.septa_commute', 'commute_day') is not false else 'day' }}
 
   - binary_sensor:
       # Train-home card: on while the transit service is following a trip home,
@@ -55,13 +58,13 @@ template:
                                or (not live and fixed_hours))) }}
 
       # Mornings: the tablet's screen stays on (pyscript/kitchen_tablet.py)
-      # through the weekday morning layout, 6-9 AM, whether or not anyone
-      # commutes that day, and 8-11 AM on weekends.
+      # 6-9 AM on weekdays, whether or not anyone commutes that day (holidays
+      # too), and 8-11 AM on weekends.
       - name: Kitchen Morning Wake
         unique_id: kitchen_morning_wake
         icon: mdi:tablet
         state: >-
-          {{ is_state('sensor.kitchen_display_mode', 'morning')
+          {{ (now().weekday() < 5 and 6 <= now().hour < 9)
              or (now().weekday() >= 5 and 8 <= now().hour < 11) }}
 
       # Evenings, 4-8 PM every day: the screen stays on again (the train-home
@@ -140,7 +143,7 @@ template:
             {% set night = fc[:2] | rejectattr('is_daytime') | list %}
             {{ (night[0].temperature | round(0) | int) if night else none }}
 
-  # Today's events from the household calendars, for the morning line. On
+  # Today's events from the household calendars and US holidays, for the morning card. On
   # Fridays it also fetches Saturday and Sunday for the weekend card
   # (dashboards/components/shared/weekend_events.yaml).
   - trigger:
@@ -158,6 +161,7 @@ template:
             - calendar.partner
             - calendar.family
             - calendar.birthdays
+            - calendar.holidays_in_united_states
         data:
           start_date_time: "{{ today_at('00:00').isoformat() }}"
           end_date_time: >-
@@ -230,7 +234,8 @@ template:
       - variables:
           days: >-
             {% set who = {'calendar.matt': 'matt', 'calendar.partner': 'partner',
-                          'calendar.family': 'family', 'calendar.birthdays': 'birthday'} %}
+                          'calendar.family': 'family', 'calendar.birthdays': 'birthday',
+                          'calendar.holidays_in_united_states': 'holiday'} %}
             {% set n = 3 if now().weekday() == 4 else 1 %}
             {% set ns = namespace(out=[]) %}
             {% for i in range(n) %}

@@ -54,12 +54,23 @@ views:
               {% set gas_typical = states('sensor.whole_house_peco_gas_typical_monthly_gas_cost') | float(0) %}
               {% set elec_used = states('sensor.whole_house_peco_electric_current_bill_electric_usage_to_date') | float(0) %}
               {% set gas_used = states('sensor.whole_house_peco_gas_current_bill_gas_usage_to_date') | float(0) %}
+              {# All zeros (not just missing): PECO has closed the last bill and hasn't posted a day of the new one. #}
+              {% set new_bill = has_value('sensor.whole_house_peco_electric_current_bill_electric_cost_to_date')
+                 and has_value('sensor.whole_house_peco_gas_current_bill_gas_cost_to_date')
+                 and elec_bill + gas_bill + elec_forecast + gas_forecast + elec_used + gas_used == 0 %}
               | | Electric | Gas | **Total** |
               |:--|--:|--:|--:|
+              {%- if not new_bill %}
               | Bill so far | ${{ '%.2f' % elec_bill }} | ${{ '%.2f' % gas_bill }} | **${{ '%.2f' % (elec_bill + gas_bill) }}** |
               | Forecast | ${{ '%.0f' % elec_forecast }} | ${{ '%.0f' % gas_forecast }} | **${{ '%.0f' % (elec_forecast + gas_forecast) }}** |
+              {%- endif %}
               | Typical month | ${{ '%.0f' % elec_typical }} | ${{ '%.0f' % gas_typical }} | **${{ '%.0f' % (elec_typical + gas_typical) }}** |
+              {%- if not new_bill %}
               | Used so far | {{ '%.0f' % elec_used }} kWh | {{ '%.0f' % gas_used }} CCF | |
+              {%- else %}
+
+              New billing period: PECO hasn't posted any usage yet.
+              {%- endif %}
             card_mod:
               style:
                 # The table sits inside ha-markdown's shadow root.

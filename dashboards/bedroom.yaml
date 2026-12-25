@@ -113,7 +113,7 @@ views:
                 primary: Bright
                 secondary: 100% Day
                 icon: mdi:white-balance-sunny
-                icon_color: green
+                icon_color: "#ffe9b0"
                 layout: vertical
                 tap_action:
                   action: perform-action
@@ -128,7 +128,7 @@ views:
                 card_mod:
                   class: glass-tile tall
                   style: |
-                    ha-card { --tile-rgb: 76, 175, 80; --tile-on: 0.3; }
+                    ha-card { --tile-rgb: 255, 233, 176; --tile-on: 0.3; }
               - type: custom:mushroom-template-card
                 primary: Red
                 secondary: 10% Red

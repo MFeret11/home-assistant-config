@@ -135,6 +135,20 @@ House Kitchen: &house
       background: linear-gradient(180deg, {{ sky }} 0, transparent 420px) no-repeat;
     }
 
+  # The title bar fades from the ink (which matches the phone's status bar) into
+  # the same sky color, so it runs into the view's band without a hard edge.
+  # Only for people whose profile theme is House (see card-mod-view above).
+  # Keep the sky colors the same in both.
+  card-mod-root: |
+    {% set e = state_attr('sun.sun', 'elevation') | float(0) %}
+    {% set rising = state_attr('sun.sun', 'rising') %}
+    {% set sky = '#1c2442' if e < -6 else ('#1d3347' if e > 6 else ('#3d3446' if rising else '#46293a')) %}
+    .header {
+      background: linear-gradient(180deg, var(--house-ink) 0, {{ sky }} 100%) !important;
+      border-bottom: none !important;
+      box-shadow: none !important;
+    }
+
   card-mod-card: |
     /* ---- shared classes (themes/house.yaml) ---- */
 

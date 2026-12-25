@@ -1,4 +1,4 @@
-# Weekday mornings (sensor.kitchen_display_mode = morning): clock and commute,
+# Commute-day mornings (sensor.kitchen_display_mode = morning): clock and commute,
 # then the weekend on Fridays.
 - !include clock_morning.yaml
 - !include commute_am.yaml

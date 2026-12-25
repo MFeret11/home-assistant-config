@@ -1,7 +1,8 @@
 # Basement header: back on the left, the lighting mode in the middle (with
 # its name under it), and the
-# theater utilities on the right. Buttons are flat squares on the card
-# surface; only the icon carries the color.
+# theater utilities on the right. Back is the same Home pill as on the other
+# dashboards; the other buttons are flat squares on the card surface, where
+# only the icon carries the color.
 type: horizontal-stack
 grid_options:
   columns: full
@@ -18,41 +19,29 @@ card_mod:
     #root > *:nth-child(2) { justify-self: center !important; }
     #root > *:nth-child(3) { justify-self: end !important; }
 cards:
-  # ZONE 1: back to Home
+  # ZONE 1: back to Home. The 5px centers the 42px pill on the 52px squares.
   - type: custom:mushroom-chips-card
     alignment: start
-    card_mod: &chips_row
+    card_mod:
       style: |
         :host { flex: 0 0 auto !important; }
         ha-card {
-          --chip-height: 52px;
-          --chip-icon-size: 24px;
-          --chip-spacing: 8px;
-          background: transparent !important;
-          border: none !important;
-          box-shadow: none !important;
+          --chip-height: 42px;
+          --chip-icon-size: 20px;
+          margin-top: 5px !important;
         }
     chips:
       - type: template
         icon: mdi:arrow-left
+        content: Home
         icon_color: blue
         tap_action:
           action: navigate
           navigation_path: /dashboard-home/home
           haptic: light
-        card_mod: &square_chip
-          style: |
-            ha-card {
-              width: 52px !important;
-              height: 52px !important;
-              padding: 0 !important;
-              border-radius: 16px !important;
-              background: var(--house-surface) !important;
-              border: none !important;
-              box-shadow: none !important;
-              transition: transform 0.15s !important;
-            }
-            ha-card:active { transform: scale(0.92) !important; }
+        card_mod:
+          class: glass-chip
+          style: "ha-card { --tile-rgb: 33, 150, 243; }"
 
   # ZONE 2: lighting mode. Tap toggles Daily driver / Social, hold resets to
   # the normal mood. The name sits under the button so it says what it is.
@@ -108,7 +97,17 @@ cards:
   # showing, the middle column narrows so they stay on one line.
   - type: custom:mushroom-chips-card
     alignment: end
-    card_mod: *chips_row
+    card_mod:
+      style: |
+        :host { flex: 0 0 auto !important; }
+        ha-card {
+          --chip-height: 52px;
+          --chip-icon-size: 24px;
+          --chip-spacing: 8px;
+          background: transparent !important;
+          border: none !important;
+          box-shadow: none !important;
+        }
     chips:
       # Play / pause, through the unified pyscript transport (music mode
       # targets the whole-house Spotify player). Not in game mode.
@@ -130,7 +129,19 @@ cards:
             action: perform-action
             perform_action: pyscript.theater_media_play_pause
             haptic: medium
-          card_mod: *square_chip
+          card_mod: &square_chip
+            style: |
+              ha-card {
+                width: 52px !important;
+                height: 52px !important;
+                padding: 0 !important;
+                border-radius: 16px !important;
+                background: var(--house-surface) !important;
+                border: none !important;
+                box-shadow: none !important;
+                transition: transform 0.15s !important;
+              }
+              ha-card:active { transform: scale(0.92) !important; }
 
       # Theater remote pop-up (components/theater_remote_popup.yaml)
       - type: conditional
