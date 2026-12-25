@@ -88,7 +88,7 @@ views:
                     style: |
                       ha-card {
                         --tile-rgb: 244, 67, 54;
-                        --tile-on: 1;
+                        --tile-on: 0;  /* a button, not a problem: stays plain */
                       }
 
           # --- VACULINA LIVE FLOORPLAN & CONTROLS POP-UP ---
@@ -229,79 +229,50 @@ views:
           - type: heading
             heading: Around the house
             icon: mdi:compass-outline
-          # The row's own visibility matches its tiles', so it takes no space
-          # when both are hidden.
+          # The rooms: always here, since they're the way to each room's controls.
+          # Grey when dark, amber while something is on.
           - type: horizontal-stack
-            visibility:
-              - condition: or
-                conditions:
-                  - condition: and
-                    conditions:
-                      - condition: state
-                        entity: binary_sensor.basement_lights_active
-                        state: "on"
-                      - condition: state
-                        entity: binary_sensor.theater_in_use
-                        state: "off"
-                  - condition: state
-                    entity: light.zigbee_bedroom_lights
-                    state: "on"
             cards:
-              # Basement and Bedroom show only while their lights are on (both
-              # dashboards are in the sidebar the rest of the time).
-              # Basement: lights on and the theater not in use (while it is,
-              # the theater card in Live Activity shows it instead).
-              - type: conditional
-                conditions:
-                  - condition: state
-                    entity: binary_sensor.basement_lights_active
-                    state: "on"
-                  - condition: state
-                    entity: binary_sensor.theater_in_use
-                    state: "off"
-                card:
-                  type: custom:mushroom-template-card
-                  primary: Basement
-                  secondary: Lights on
-                  icon: mdi:home-floor-b
-                  icon_color: amber
-                  layout: horizontal
-                  tap_action:
-                    action: navigate
-                    navigation_path: /basement-yaml/basement
-                    haptic: light
-                  card_mod:
-                    class: glass-tile row
-                    style: |
-                      ha-card {
-                        --tile-rgb: 255, 193, 7;
-                        --tile-on: 0.4;
-                      }
+              - type: custom:mushroom-template-card
+                primary: Basement
+                secondary: >-
+                  {{ 'Theater on' if is_state('binary_sensor.theater_in_use', 'on')
+                     else 'Lights on' if is_state('binary_sensor.basement_lights_active', 'on') else 'Lights off' }}
+                icon: mdi:home-floor-b
+                icon_color: >-
+                  {{ 'amber' if is_state('binary_sensor.theater_in_use', 'on')
+                     or is_state('binary_sensor.basement_lights_active', 'on') else 'grey' }}
+                layout: horizontal
+                tap_action:
+                  action: navigate
+                  navigation_path: /basement-yaml/basement
+                  haptic: light
+                card_mod:
+                  class: glass-tile row
+                  style: |
+                    ha-card {
+                      --tile-rgb: 255, 193, 7;
+                      --tile-on: {{ 0.4 if is_state('binary_sensor.theater_in_use', 'on')
+                                    or is_state('binary_sensor.basement_lights_active', 'on') else 0 }};
+                    }
 
-              # Bedroom: lights on.
-              - type: conditional
-                conditions:
-                  - condition: state
-                    entity: light.zigbee_bedroom_lights
-                    state: "on"
-                card:
-                  type: custom:mushroom-template-card
-                  primary: Bedroom
-                  secondary: Lights on
-                  icon: mdi:bed
-                  icon_color: amber
-                  layout: horizontal
-                  tap_action:
-                    action: navigate
-                    navigation_path: /dashboard-bedroom/bedroom
-                    haptic: light
-                  card_mod:
-                    class: glass-tile row
-                    style: |
-                      ha-card {
-                        --tile-rgb: 255, 193, 7;
-                        --tile-on: 0.4;
-                      }
+              - type: custom:mushroom-template-card
+                primary: Bedroom
+                secondary: "{{ 'Lights on' if is_state('light.zigbee_bedroom_lights', 'on') else 'Lights off' }}"
+                icon: mdi:bed
+                icon_color: "{{ 'amber' if is_state('light.zigbee_bedroom_lights', 'on') else 'grey' }}"
+                layout: horizontal
+                tap_action:
+                  action: navigate
+                  navigation_path: /dashboard-bedroom/bedroom
+                  haptic: light
+                card_mod:
+                  class: glass-tile row
+                  style: |
+                    ha-card {
+                      --tile-rgb: 255, 193, 7;
+                      --tile-on: {{ 0.4 if is_state('light.zigbee_bedroom_lights', 'on') else 0 }};
+                    }
 
           - type: horizontal-stack
             cards:
@@ -327,13 +298,20 @@ views:
 
               - type: custom:mushroom-template-card
                 primary: Maintenance
+                # Orange only for faults (worn parts, batteries, device problems).
+                # Chores alone stay grey: some are nearly always due.
                 secondary: >-
-                  {%- set n = states('sensor.maintenance_attention') | int(0) -%}
+                  {%- set faults = state_attr('sensor.maintenance_attention', 'faults') | int(0) -%}
+                  {%- set chores = states('sensor.maintenance_attention') | int(0) - faults -%}
                   {%- set items = state_attr('sensor.maintenance_attention', 'items') or [] -%}
-                  {{ 'All good' if n == 0 else (items[0] if n == 1 and items else n ~ ' need attention') }}
+                  {%- if faults == 1 and items -%}{{ items[0] }}
+                  {%- elif faults -%}{{ faults }} need attention
+                  {%- elif chores -%}{{ chores }} chore{{ '' if chores == 1 else 's' }} due
+                  {%- else -%}All good
+                  {%- endif -%}
                 icon: mdi:tools
                 icon_color: >-
-                  {{ 'grey' if states('sensor.maintenance_attention') | int(0) == 0 else 'orange' }}
+                  {{ 'orange' if state_attr('sensor.maintenance_attention', 'faults') | int(0) > 0 else 'grey' }}
                 layout: horizontal
                 tap_action:
                   action: navigate
@@ -344,7 +322,7 @@ views:
                   style: |
                     ha-card {
                       --tile-rgb: 255, 152, 0;
-                      --tile-on: {{ 0.4 if states('sensor.maintenance_attention') | int(0) > 0 else 0 }};
+                      --tile-on: {{ 0.4 if state_attr('sensor.maintenance_attention', 'faults') | int(0) > 0 else 0 }};
                     }
 
           # Partner and Vacuum share a row.

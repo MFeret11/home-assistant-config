@@ -137,8 +137,8 @@ remote_app_button:
       style: |
         ha-card {
           contain: content !important;
-          background: rgba(255, 255, 255, 0.06) !important;
-          border: 1px solid rgba(255, 255, 255, 0.12) !important;
+          background: var(--house-raised) !important;
+          border: none !important;
           border-radius: 18px;
           padding: 6px 4px !important;
         }
@@ -168,8 +168,8 @@ remote_dpad_button:
     card_mod:
       style: |
         ha-card {
-          background: rgba(255, 255, 255, 0.06) !important;
-          border: 1px solid rgba(255, 255, 255, 0.12) !important;
+          background: var(--house-raised) !important;
+          border: none !important;
           border-radius: [[radius]];
           height: 68px !important;
         }
@@ -517,8 +517,8 @@ remote_transport_button:
     card_mod:
       style: |
         ha-card {
-          background: rgba(255, 255, 255, 0.06) !important;
-          border: 1px solid rgba(255, 255, 255, 0.12) !important;
+          background: var(--house-raised) !important;
+          border: none !important;
           border-radius: 18px;
           height: 64px !important;
         }

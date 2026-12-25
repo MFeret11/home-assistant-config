@@ -88,6 +88,12 @@
   {%- endfor -%}
 {%- endmacro -%}
 
+{#- Font size for the big weather line on Home (components/home/hero.yaml):
+    smaller for long conditions, which would run off a phone's right edge. -#}
+{%- macro hero_font_size() -%}
+  {{- '34px' if _cond_text(states(WX)) | trim | length > 9 else '44px' -}}
+{%- endmacro -%}
+
 {#- Weather card. full=false: now + rain line + 2-hourly strip (morning).
     full=true: adds the next five days. -#}
 {#- parts: which pieces to draw, in this order: head (icon, temperature,

@@ -1,0 +1,26 @@
+{#- Which bedroom preset is on, for the preset tiles in dashboards/bedroom.yaml.
+    Returns 'on' when every lamp given is on at that brightness and color.
+    kelvin is none for the Red preset, which sets a color instead of a white.
+    Lamps report values slightly off what they were sent, hence the tolerances. -#}
+{%- set BRIGHTNESS_TOLERANCE_PCT = 3 -%}
+{%- set KELVIN_TOLERANCE = 150 -%}
+{%- set RED_MIN_X = 0.6 -%}  {#- CIE x; each bulb's deepest red is a bit different -#}
+{%- set BOTH_LAMPS = ['light.bedroom_lamp_1', 'light.bedroom_light_2'] -%}
+{%- macro preset_state(brightness_pct, kelvin=none, lamps=BOTH_LAMPS) -%}
+  {%- set ns = namespace(match=true) -%}
+  {%- for lamp in lamps -%}
+    {%- set level = (state_attr(lamp, 'brightness') or 0) / 255 * 100 -%}
+    {%- set mode = state_attr(lamp, 'color_mode') -%}
+    {%- if kelvin is none -%}
+      {%- set color_ok = mode in ['xy', 'hs'] and (state_attr(lamp, 'xy_color') or [0, 0])[0] >= RED_MIN_X -%}
+    {%- else -%}
+      {%- set color_ok = mode == 'color_temp' and (state_attr(lamp, 'color_temp_kelvin') or 0) | float(0) >= kelvin - KELVIN_TOLERANCE
+            and (state_attr(lamp, 'color_temp_kelvin') or 0) | float(0) <= kelvin + KELVIN_TOLERANCE -%}
+    {%- endif -%}
+    {%- if not (is_state(lamp, 'on') and color_ok
+                and brightness_pct - BRIGHTNESS_TOLERANCE_PCT <= level <= brightness_pct + BRIGHTNESS_TOLERANCE_PCT) -%}
+      {%- set ns.match = false -%}
+    {%- endif -%}
+  {%- endfor -%}
+  {{- 'on' if ns.match else 'off' -}}
+{%- endmacro -%}

@@ -19,12 +19,13 @@ card_mod:
         color: var(--primary-text-color);
       }
     ha-markdown $: |
+      {% from 'kitchen.jinja' import hero_font_size %}
       p { margin: 2px 0 !important; color: var(--secondary-text-color); }
       p.date, p:first-child { font-size: var(--house-t-caption); margin-bottom: 6px !important; }
       h1 {
         display: flex; align-items: center; gap: 6px;
         font-family: var(--house-font-display) !important;
-        font-size: 44px !important; font-weight: 500 !important;
+        font-size: {{ hero_font_size() }} !important; font-weight: 500 !important;
         line-height: 1 !important; letter-spacing: -0.02em;
         margin: 0 0 8px !important; white-space: nowrap;
       }

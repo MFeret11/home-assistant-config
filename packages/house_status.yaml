@@ -8,7 +8,8 @@
 
 template:
   - sensor:
-      # Home "Maintenance" tile shows the count; the Maintenance page's
+      # Home "Maintenance" tile shows the count, and turns orange only when
+      # `faults` (the count without chores) is above 0; the Maintenance page's
       # "Needs Attention" card lists `items`.
       - name: "Maintenance Attention"
         unique_id: maintenance_attention
@@ -20,6 +21,9 @@ template:
           items: >-
             {% from 'house_status.jinja' import maintenance_status %}
             {{ (maintenance_status() | from_json)['items'] }}
+          faults: >-
+            {% from 'house_status.jinja' import maintenance_status %}
+            {{ (maintenance_status() | from_json)['faults'] }}
 
       # Home "Security" tile: how many cameras are reachable. `offline` lists
       # the ones that aren't (empty when all are up).

@@ -67,13 +67,17 @@ views:
                 ha-card {
                   padding: 8px 12px !important;
                 }
+          # Presets. The one in use lights up: custom_templates/bedroom.jinja
+          # compares the lamps with the same numbers each tile sends.
           - type: horizontal-stack
             cards:
               - type: custom:mushroom-template-card
                 primary: Dim
                 secondary: 5% Warm
                 icon: mdi:weather-night
-                icon_color: amber
+                icon_color: >-
+                  {% from 'bedroom.jinja' import preset_state %}{% set on = preset_state(5, 2200) == 'on' %}
+                  {{ 'white' if on else 'amber' }}
                 layout: vertical
                 tap_action:
                   action: perform-action
@@ -88,12 +92,15 @@ views:
                 card_mod:
                   class: glass-tile tall
                   style: |
-                    ha-card { --tile-rgb: 255, 179, 0; --tile-on: 0.3; }
+                    {% from 'bedroom.jinja' import preset_state %}{% set on = preset_state(5, 2200) == 'on' %}
+                    ha-card { --tile-rgb: 255, 179, 0; --tile-on: {{ 1 if on else 0 }}; }
               - type: custom:mushroom-template-card
                 primary: Reading
                 secondary: 45% Warm
                 icon: mdi:book-open-variant
-                icon_color: blue
+                icon_color: >-
+                  {% from 'bedroom.jinja' import preset_state %}{% set on = preset_state(45, 2700, ['light.bedroom_lamp_1']) == 'on' %}
+                  {{ 'white' if on else 'blue' }}
                 layout: vertical
                 tap_action:
                   action: perform-action
@@ -108,12 +115,15 @@ views:
                 card_mod:
                   class: glass-tile tall
                   style: |
-                    ha-card { --tile-rgb: 33, 150, 243; --tile-on: 0.3; }
+                    {% from 'bedroom.jinja' import preset_state %}{% set on = preset_state(45, 2700, ['light.bedroom_lamp_1']) == 'on' %}
+                    ha-card { --tile-rgb: 33, 150, 243; --tile-on: {{ 1 if on else 0 }}; }
               - type: custom:mushroom-template-card
                 primary: Bright
                 secondary: 100% Day
                 icon: mdi:white-balance-sunny
-                icon_color: "#ffe9b0"
+                icon_color: >-
+                  {% from 'bedroom.jinja' import preset_state %}{% set on = preset_state(100, 3500) == 'on' %}
+                  {{ 'white' if on else '#ffe9b0' }}
                 layout: vertical
                 tap_action:
                   action: perform-action
@@ -128,12 +138,15 @@ views:
                 card_mod:
                   class: glass-tile tall
                   style: |
-                    ha-card { --tile-rgb: 255, 233, 176; --tile-on: 0.3; }
+                    {% from 'bedroom.jinja' import preset_state %}{% set on = preset_state(100, 3500) == 'on' %}
+                    ha-card { --tile-rgb: 255, 233, 176; --tile-on: {{ 1 if on else 0 }}; }
               - type: custom:mushroom-template-card
                 primary: Red
                 secondary: 10% Red
                 icon: mdi:lightbulb-night
-                icon_color: red
+                icon_color: >-
+                  {% from 'bedroom.jinja' import preset_state %}{% set on = preset_state(10) == 'on' %}
+                  {{ 'white' if on else 'red' }}
                 layout: vertical
                 tap_action:
                   action: perform-action
@@ -149,7 +162,8 @@ views:
                 card_mod:
                   class: glass-tile tall
                   style: |
-                    ha-card { --tile-rgb: 244, 67, 54; --tile-on: 0.3; }
+                    {% from 'bedroom.jinja' import preset_state %}{% set on = preset_state(10) == 'on' %}
+                    ha-card { --tile-rgb: 244, 67, 54; --tile-on: {{ 1 if on else 0 }}; }
           # Each lamp as a full-width row, like the Both lamps card. Sliders show
           # only while a lamp is on (an empty track looked like a broken card).
           - type: custom:mushroom-light-card

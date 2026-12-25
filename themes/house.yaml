@@ -156,8 +156,11 @@ House Kitchen: &house
        in its own card_mod style:
          --tile-rgb: the color as "r, g, b"
          --tile-on:  0 = plain, 1 = full color and glow (in between: a tint).
-       glass-tile is the old name from House Glass; both work. */
-    ha-card.tile, ha-card.glass-tile {
+       glass-tile is the old name from House Glass; both work.
+       card-mod puts the class on the ha-card for some cards and on the card's
+       outer element (:host) for others, such as Mushroom template cards.
+       Those keep Mushroom's own padding (no :host rule for tall and row). */
+    ha-card.tile, ha-card.glass-tile, :host(.tile) ha-card, :host(.glass-tile) ha-card {
       --_on: var(--tile-on, 0);
       --_rgb: var(--tile-rgb, 255, 255, 255);
       background:
@@ -170,7 +173,8 @@ House Kitchen: &house
       box-shadow: 0 0 calc(16px * var(--_on)) rgba(var(--_rgb), calc(0.8 * var(--_on))) !important;
       transition: background 0.2s, box-shadow 0.2s, transform 0.15s !important;
     }
-    ha-card.tile:active, ha-card.glass-tile:active { transform: scale(0.96); }
+    ha-card.tile:active, ha-card.glass-tile:active,
+    :host(.tile) ha-card:active, :host(.glass-tile) ha-card:active { transform: scale(0.96); }
     ha-card.glass-tile.tall, ha-card.tile.tall { padding: 10px 4px !important; }
     ha-card.glass-tile.row, ha-card.tile.row { padding: 6px 8px !important; }
 

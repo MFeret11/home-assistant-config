@@ -73,9 +73,10 @@
 {%- endmacro -%}
 
 {#- Everything the Maintenance page lists under "Needs Attention": the
-    items above, then chores that are due or overdue. Returns {count, items}:
-    items are display lines, and count is the number of things needing
-    attention (each due chore counts once, though they share one line). -#}
+    items above, then chores that are due or overdue. Returns {count, faults,
+    items}: items are display lines (faults first), count is the number of
+    things needing attention (each due chore counts once, though they share
+    one line), and faults is that number without the chores. -#}
 {%- macro maintenance_status() -%}
   {%- set ns = namespace(l=[]) -%}
   {%- for i in maintenance_items() | from_json -%}
@@ -83,11 +84,12 @@
   {%- endfor -%}
   {%- set hk = state_attr('sensor.home_keeper_tasks', 'overdue') | int(0)
              + state_attr('sensor.home_keeper_tasks', 'due_today') | int(0) -%}
-  {%- set count = ns.l | count + hk -%}
+  {%- set faults = ns.l | count -%}
+  {%- set count = faults + hk -%}
   {%- if hk > 0 -%}
     {%- set ns.l = ns.l + ['📋 ' ~ hk ~ ' chore' ~ ('' if hk == 1 else 's') ~ ' due or overdue'] -%}
   {%- endif -%}
-  {{- {'count': count, 'items': ns.l} | to_json -}}
+  {{- {'count': count, 'faults': faults, 'items': ns.l} | to_json -}}
 {%- endmacro -%}
 
 {#- The kitchen tablet's attention row (packages/kitchen_display.yaml):
