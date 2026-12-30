@@ -173,6 +173,9 @@ GLOW_PCT = DIMMER_MIN_PCT
 NIGHTLY_IDLE_OFF_S = 7200
 # Daily Driver: lights off once the mmWave and the stairs have both been quiet this long.
 MMWAVE_VACANCY_S = 900
+# Once the gym mmWave (MMWAVE_BAR) has read occupied this long without a break, it is
+# taken to be stuck and no longer keeps the lights on (3 hours on 2026-12-29).
+GYM_SENSOR_TRUST_S = 7200
 # Game day stairs: off this long after the game paint, motion or a door open, once the stairs are quiet.
 STAIR_SPORTS_HOLD_S = 300
 BLACKOUT_IN_PROGRESS = False
@@ -942,6 +945,33 @@ def basement_mmwave_vacancy():
         and _seconds_since_bottom_stairs_activity() >= MMWAVE_VACANCY_S
     ):
         log.info("[Basement] Vacancy: no one seen for 15 min, turning lights off")
+        _room_lights_off(4)
+
+
+def _seconds_in_state(entity_id: str) -> float:
+    """How long an entity has been in its current state (0 if unknown)."""
+    changed = safe_state_get(f"{entity_id}.last_changed")
+    return (datetime.now(timezone.utc) - changed).total_seconds() if changed else 0.0
+
+
+@time_trigger("cron(*/5 * * * *)")
+def stuck_gym_sensor_vacancy():
+    """Daily Driver: the gym mmWave has read occupied for GYM_SENSOR_TRUST_S straight, so
+    ignore it. If the theater mmWave and the stairs have been quiet, and the lights on,
+    for MMWAVE_VACANCY_S, all basement lights off."""
+    if (
+        safe_state_get(MMWAVE_BAR) == "on"
+        and _seconds_in_state(MMWAVE_BAR) >= GYM_SENSOR_TRUST_S
+        and safe_state_get(LIGHTS_ACTIVE_SENSOR) == "on"
+        and _seconds_in_state(LIGHTS_ACTIVE_SENSOR) >= MMWAVE_VACANCY_S
+        and safe_state_get(MMWAVE_PRESENCE) != "on"
+        and _seconds_in_state(MMWAVE_PRESENCE) >= MMWAVE_VACANCY_S
+        and _seconds_since_bottom_stairs_activity() >= MMWAVE_VACANCY_S
+        and get_lighting_mode() == MODE_DAILY
+        and safe_state_get(THEATER_IN_USE) == "off"
+        and safe_state_get(CURTAIN_CALL) == "off"
+    ):
+        log.info("[Basement] Vacancy: gym sensor on for 2h+ and nobody seen elsewhere, turning lights off")
         _room_lights_off(4)
 
 

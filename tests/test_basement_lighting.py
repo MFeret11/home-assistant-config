@@ -7,6 +7,7 @@ Run: python3 tests/test_basement_lighting.py   (setup and mocks: tests/theater_h
 """
 import builtins
 import time
+from datetime import datetime, timedelta, timezone
 
 from theater_harness import (  # importing it installs the pyscript mocks
     basement,
@@ -1097,6 +1098,52 @@ def test_mmwave_vacancy_respects_bar_sensor():
     basement.basement_mmwave_vacancy()
     assert spy.was_called("light", "turn_off"), "FAIL: Dead bar sensor blocked vacancy!"
     print("  ✓ [Temporal] test_mmwave_vacancy_respects_bar_sensor PASSED")
+
+
+def _stuck_gym_sensor(gym_h=2.5, theater_min=60, stairs_min=60, lights_min=60):
+    """The gym mmWave on for gym_h hours; the other sensors quiet, and the lights on, this long."""
+    setup_clean_environment()
+    now = datetime.now(timezone.utc)
+    for entity, value, minutes in (
+        ("binary_sensor.mmwave_sensor_bar", "on", gym_h * 60),
+        ("binary_sensor.theater_mmwave_sensor", "off", theater_min),
+        ("binary_sensor.basement_lights_active", "on", lights_min),
+    ):
+        state.set(entity, value)
+        state._states[f"{entity}.last_changed"] = now - timedelta(minutes=minutes)
+    state.set("binary_sensor.bottom_stairs", "off")
+    basement.LAST_MOTION_SEEN_TS = time.time() - stairs_min * 60
+
+
+def test_stuck_gym_sensor_does_not_keep_lights_on():
+    """2026-12-29: the gym mmWave read occupied for 3 hours and the lights stayed on for
+    over an hour after everyone left. Past 2 hours it no longer counts."""
+    _stuck_gym_sensor()
+    basement.stuck_gym_sensor_vacancy()
+    for entity in ("light.stairlights", "light.zigbee_basement_lights", "light.theater_dimmer"):
+        assert spy.was_called("light", "turn_off", entity), f"FAIL: stuck gym sensor kept {entity} on!"
+    print("  ✓ [Temporal] test_stuck_gym_sensor_does_not_keep_lights_on PASSED")
+
+
+def test_stuck_gym_sensor_waits_for_a_quiet_basement():
+    """No shutoff under 2 hours, or with the other sensors or the lights changed in the last
+    15 minutes, or in Social Mode, a theater session or curtain call."""
+    for quiet_for in ({"gym_h": 1.9}, {"theater_min": 5}, {"stairs_min": 5}, {"lights_min": 5}):
+        _stuck_gym_sensor(**quiet_for)
+        basement.stuck_gym_sensor_vacancy()
+        assert not spy.was_called("light", "turn_off"), f"FAIL: lights off too early with {quiet_for}!"
+    for entity, value in (
+        ("binary_sensor.mmwave_sensor_bar", "off"),
+        ("binary_sensor.theater_mmwave_sensor", "on"),
+        ("input_select.basement_lighting_mode", "Social Mode"),
+        ("binary_sensor.theater_in_use", "on"),
+        (basement.CURTAIN_CALL, "on"),
+    ):
+        _stuck_gym_sensor()
+        state.set(entity, value)
+        basement.stuck_gym_sensor_vacancy()
+        assert not spy.was_called("light", "turn_off"), f"FAIL: lights off with {entity} = {value}!"
+    print("  ✓ [Temporal] test_stuck_gym_sensor_waits_for_a_quiet_basement PASSED")
 
 
 def test_mmwave_vacancy_never_touches_theater_or_social():
