@@ -10,9 +10,13 @@
 {#- "Leave now" holds this many minutes past leave-by, then "Too late": the same grace
     the transit service gives (LEAVE_BY_GRACE_MINUTES in Good_Morning_Dashboard). -#}
 {% set LEAVE_GRACE_MIN = 2 %}
+{#- trains_home's leave-by has spare minutes built in (`spare_minutes`). There, "Leave now"
+    holds until the spare minutes are used up instead. -#}
 {% macro trains_card(entity, title) %}
 {% set a = states[entity].attributes if states[entity] is not none else {} %}
 {% set walk = a.get('walk_minutes') or 0 %}
+{% set spare = a.get('spare_minutes') or 0 %}
+{% set grace = spare or LEAVE_GRACE_MIN %}
 ## {{ title }}
 
 {% if a.get('directions') %}
@@ -33,7 +37,7 @@
     {% if mins is none %}{% set when = '' %}
     {% elif mins > 60 %}{% set when = 'Leave at ' ~ leave.strftime('%-I:%M %p') %}
     {% elif mins > 0 %}{% set when = 'Leave in ' ~ mins ~ ' min' %}
-    {% elif mins >= -LEAVE_GRACE_MIN and mins > -walk %}{% set when = 'Leave now' %}
+    {% elif mins >= -grace and mins > -(walk + spare) %}{% set when = 'Leave now' %}
     {% else %}{% set when = 'Too late' %}{% endif %}
     {% if t.status == 'cancelled' %}{% set how = '❌ Cancelled' %}
     {% elif t.status == 'unclear' %}{% set how = '⚠️ Delay unknown' %}
@@ -59,5 +63,5 @@
 {% if a.get('alerts_unavailable') %}
   <small>Couldn't check SEPTA's alerts.</small>
 {% endif %}
-<small>Checked {{ as_datetime(a.get('looked_up_at')).strftime('%-I:%M %p') if a.get('looked_up_at') else '' }}{{ ' · ' ~ walk ~ ' min walk to the station' if walk else '' }}</small>
+<small>Checked {{ as_datetime(a.get('looked_up_at')).strftime('%-I:%M %p') if a.get('looked_up_at') else '' }}{{ ' · ' ~ walk ~ ' min walk' ~ (' + ' ~ spare ~ ' min to spare' if spare else ' to the station') if walk else '' }}</small>
 {% endmacro %}

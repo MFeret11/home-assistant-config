@@ -36,6 +36,7 @@ from walk_route import summarize
 
 DESTINATION = "Suburban Station"  # to the city; spelled as SEPTA's NextToArrive spells it
 SHOW_MINUTES = 20                 # how long the results stay on the screen
+HOME_SPARE_MINUTES = 5            # trains home: extra time on top of the walk, to reach the platform
 ALERT_MAX_CHARS = 160             # longer alert text is cut to this length
 
 # Where the trip home can start. Station positions are public (SEPTA's station
@@ -96,8 +97,8 @@ def _clean_text(text, max_chars):
 
 
 @pyscript_compile
-def _leave_by(departure, walk_minutes, now):
-    """When to leave home for a train leaving at `departure` ("11:03AM"), as
+def _leave_by(departure, minutes_needed, now):
+    """When to set off for a train leaving at `departure` ("11:03AM"), as
     an ISO time the card counts down to. None if the time can't be read."""
     from datetime import datetime, timedelta
     try:
@@ -107,12 +108,13 @@ def _leave_by(departure, walk_minutes, now):
     leave = now.replace(hour=clock.hour, minute=clock.minute, second=0, microsecond=0)
     if leave < now - timedelta(hours=12):
         leave += timedelta(days=1)  # a train just after midnight
-    return (leave - timedelta(minutes=walk_minutes)).isoformat()
+    return (leave - timedelta(minutes=minutes_needed)).isoformat()
 
 
 @pyscript_compile
-def _trains(trip, now):
-    """The next few trains, in the shape the card reads."""
+def _trains(trip, now, spare_minutes):
+    """The next few trains, in the shape the card reads. Leave-by allows for
+    the walk plus spare_minutes."""
     walk = trip.get("walk_time_minutes") or 0
     trains = []
     for option in trip.get("itineraries") or []:
@@ -121,7 +123,7 @@ def _trains(trip, now):
             "train": option.get("origin_train"),
             "line": option.get("origin_line"),
             "depart": depart,
-            "leave_by": _leave_by(depart, walk, now),
+            "leave_by": _leave_by(depart, walk + spare_minutes, now),
             "arrive": option.get("actual_arrival_time"),
             "delay": option.get("total_delay_minutes") or 0,
             # ok, delayed, at_risk (tight change), cancelled or unclear
@@ -165,9 +167,10 @@ def _show_loading(entity):
     state.set(entity, "loading", {**_current(entity)[1], **NAMES[entity]})
 
 
-def _lookup(entity, url, destination, extra=None):
+def _lookup(entity, url, destination, extra=None, spare_minutes=0):
     """Ask the transit service for a trip and write it to `entity`, with any
-    `extra` attributes the card needs."""
+    `extra` attributes the card needs. spare_minutes is added to the walk when
+    working out leave-by."""
     from datetime import datetime
     _show_loading(entity)
 
@@ -191,10 +194,11 @@ def _lookup(entity, url, destination, extra=None):
         log.warning(f"city_trains: {entity} lookup failed: {attrs['error']}")
     else:
         attrs.update(
-            trains=_trains(trip, now),
+            trains=_trains(trip, now, spare_minutes),
             track=trip.get("origin_track"),  # for the first train only
             change_at=trip.get("connection_station"),
             walk_minutes=trip.get("walk_time_minutes"),
+            spare_minutes=spare_minutes,
             data_stale=bool(trip.get("data_stale")),
             error=None,
         )
@@ -229,7 +233,8 @@ def trains_home_lookup():
     url = f"{SERVICE_URL}/api/trip_home?origin={_quote(station)}"
     if walk is not None:
         url += f"&walk={walk}"
-    _lookup(TO_HOME, url, "home", {"from_station": station, "directions": directions})
+    _lookup(TO_HOME, url, "home", {"from_station": station, "directions": directions},
+            spare_minutes=HOME_SPARE_MINUTES)
 
 
 def _walking_route(start, end):
