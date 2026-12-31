@@ -1,14 +1,12 @@
 # Future Roadmap
 
-_Moved verbatim from AGENTS.md. "§N" references point to the old AGENTS.md sections (§4 lighting/sports now live in docs/lighting.md)._
+## Karaoke (set up 2026-12-31, runs outside Home Assistant)
 
-## 5. Future Planned Roadmap
+A MacBook Air handles both the video and the live vocals, so the Onn and the Batocera NUC aren't involved and there is no Karaoke theater mode.
 
-### Karaoke Mode Architecture
-- **Audio Routing**: Yamaha RX-V673 `HDMI1` or analog AUX mixed feed using `7ch Stereo` (uncompressed low-latency live vocals across all speakers, avoiding matrix phase echo). Center channel set to `Dialogue Boost` (`+3.0 dB`) to prioritize microphone vocals over backing tracks.
-- **Video Source**: Onn 4K Pro deep-linking to YouTube (`com.google.android.youtube.tv`) for instrumental lyric tracks, or dedicated Android TV karaoke client.
-- **Lighting & Ambiance**: Auto-engages `Social Mode` with overhead `light.theater_dimmer` at a safe 15% warm glow, screen bias strip ON, and the 9 basement Zigbee bulbs painted in `synthwave` or `cyberpunk` with ambient spatial drift.
-- **Control**: Exposed as a 5th mode in `input_select.basement_theater_mode` (`Karaoke`) with `pyscript.play_karaoke()` and an inline `theater_mode_button` card.
+- **Signal path**: XLR microphone > Focusrite Scarlett 2i2 > Logic Pro on the MacBook > HDMI > Yamaha RX-V673. YouTube karaoke videos play on the same Mac, over the same HDMI cable.
+- **Mac settings**: 48 kHz on both the Scarlett and the HDMI output, 64-sample buffer (Logic reports 8.9 ms round trip), Natural Vocal preset with the compressor's limiter at -6 dB.
+- **Receiver**: the MacBook's HDMI input in `Straight`, not `7ch Stereo`. Vocals in every speaker would feed back into the microphone more easily.
 
 ## Backlog
 
