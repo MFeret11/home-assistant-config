@@ -314,6 +314,8 @@ views:
               - type: simple-entity
                 entity: switch.batocera
                 name: Batocera PC Relay
+              - entity: input_boolean.theater_nuc_automation
+                name: Theater NUC Automation (off = karaoke)
               - entity: sensor.batocera_current
                 name: Batocera Current Draw
               - entity: sensor.projector_power_state

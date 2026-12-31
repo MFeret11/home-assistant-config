@@ -14,6 +14,7 @@ The RX-V673 exposes no `PLII ...` programs through HA. `media_player.theater_rec
 | Music mode (`play_music()`) | HDMI1 | `7ch Stereo` | Projector off: stays off, phone streams to the AVR, Onn untouched. Projector on: opens Spotify on the Onn |
 | Batocera (Retro 2CH Systems) | HDMI2 | `Straight` | Uncompressed stereo, no processing |
 | Batocera (Modern 3D Systems) | HDMI2 | `Surround Decoder` | Stereo mix matrixed to multichannel (Dolby Pro Logic II) |
+| Karaoke MacBook on the NUC's cable (`play_game()` with `input_boolean.theater_nuc_automation` off) | HDMI2 | `Straight` | Live vocals: least processing, and nothing from the rear speakers into the microphone |
 | Moonlight via Batocera (`play_pc_game()`, default) | HDMI2 | `Surround Decoder` | Batocera runs the Moonlight client; stereo is matrixed, true 5.1 plays natively. `configure_batocera_audio()` applies the same mode when Batocera reports `playing` |
 | Moonlight on Onn (`play_pc_game(target="onn")`) | HDMI1 | `Surround Decoder` | Unused alternative: launches `com.limelight` on the Onn |
 | HDHomeRun (`com.silicondust.view`) / Sports (`SPORTS_APPS`) | HDMI1 | `Sports` | Multi-surround crowd audio; Center speaker trimmed via dashboard slider (-10.0 dB hardware cap) |

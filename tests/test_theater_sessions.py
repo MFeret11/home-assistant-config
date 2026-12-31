@@ -900,6 +900,68 @@ def test_play_game_wakes_batocera_over_lan():
     print("  ✓ [Batocera] test_play_game_wakes_batocera_over_lan PASSED")
 
 
+def test_nuc_automation_off_leaves_nuc_alone():
+    """With the Theater NUC Automation switch off (the karaoke MacBook is on HDMI2), nothing
+    touches the NUC or its plug, and the game button gives HDMI2 in Straight."""
+    def _running_nuc():
+        setup_clean_environment()
+        state.set("input_boolean.theater_nuc_automation", "off")
+        state.set("switch.batocera", "on")
+        state.set("sensor.batocera_current", "0.15")
+
+    def _shutdown_sent():
+        return (spy.was_called("button", "press", "button.batocera_shutdown_2")
+                or spy.was_called("button", "press", "button.batocera_shutdown"))
+
+    # Karaoke night: the Onn's power button starts movie mode, then the game button
+    setup_clean_environment()
+    state.set("input_boolean.theater_nuc_automation", "off")
+    state.set("sensor.batocera_current", "0.032")
+    state._attrs.setdefault("media_player.theater_receiver", {})["sound_mode_list"] = [
+        "Standard", "Surround Decoder", "Straight"]
+    theater.play_movie()
+    theater.play_game()
+    mock_task.run_deferred_tasks()
+    assert not spy.was_called("wake_on_lan", "send_magic_packet"), "FAIL: Woke the NUC!"
+    assert not spy.was_called("switch", "turn_on", "switch.batocera"), "FAIL: Turned on the NUC's plug!"
+    source = spy.last_call_for("media_player", "select_source")
+    assert source and source["kwargs"].get("source") == "HDMI2", "FAIL: Game button didn't end on HDMI2!"
+    sound = spy.last_call_for("media_player", "select_sound_mode")
+    assert sound and sound["kwargs"].get("sound_mode") == "Straight", f"FAIL: Expected Straight, got {sound}!"
+
+    setup_clean_environment()
+    state.set("input_boolean.theater_nuc_automation", "off")
+    theater.play_pc_game()
+    assert not spy.was_called("switch", "turn_on"), "FAIL: PC streaming started without the NUC!"
+
+    _running_nuc()
+    theater.play_movie()
+    mock_task.run_deferred_tasks()
+    assert not _shutdown_sent(), "FAIL: Movie mode shut the NUC down!"
+
+    _running_nuc()
+    state.set("media_player.theater_receiver", "on")
+    state._attrs.setdefault("media_player.theater_receiver", {})["source"] = "HDMI2"
+    state.set("sensor.theater_mode", "game")
+    theater.session_end_house_lights()
+    mock_task.run_deferred_tasks()
+    assert not _shutdown_sent(), "FAIL: Session end shut the NUC down!"
+    assert state.get("sensor.theater_mode") == "off", "FAIL: Session end did not finish!"
+
+    _running_nuc()
+    state.set("sensor.batocera_state", "playing")
+    theater.configure_batocera_audio()
+    assert not spy.was_called("media_player", "select_sound_mode"), "FAIL: Sound mode changed!"
+
+    # Switched back on: normal again
+    setup_clean_environment()
+    state.set("input_boolean.theater_nuc_automation", "on")
+    state.set("sensor.batocera_current", "0.032")
+    theater.play_game()
+    assert spy.was_called("wake_on_lan", "send_magic_packet"), "FAIL: NUC not woken with the switch on!"
+    print("  ✓ [Batocera] test_nuc_automation_off_leaves_nuc_alone PASSED")
+
+
 def test_batocera_away_in_office_is_ignored():
     """The NUC sometimes runs in the office with its plug left in the theater (draw ~0A):
     no Wake-on-LAN from the theater, and its games don't drive theater mode or sound."""

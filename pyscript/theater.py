@@ -87,6 +87,7 @@ from theater_common import (  # pyscript/modules/theater_common.py: app lists, s
     MOVIE_APPS,
     MUSIC_APPS,
     NETFLIX_APP,
+    NUC_AUTOMATION,
     ONN_PRO_2,
     PC_GPU_TEMP,
     PC_ONLINE,
@@ -485,6 +486,8 @@ def configure_batocera_audio():
     for the rest, announcer back to 0 dB."""
     if is_booting() or batocera_theater_state() != "playing":
         return  # booting, or the game is on the NUC away from the theater
+    if not _nuc_automation_on():
+        return
     system_id = (safe_state_get(BATOCERA_SYSTEM) or "").lower()
     snd = "Straight" if system_id in RETRO_2CH_SYSTEMS else "Surround Decoder"
     set_receiver_sound_mode(snd)
@@ -678,6 +681,12 @@ def is_batocera_on():
     return safe_state_get(BATOCERA_SWITCH) != "off" and safe_state_get(BATOCERA_STATE) in ["playing", "idle"]
 
 
+def _nuc_automation_on():
+    """The Theater NUC Automation switch. Off: leave the NUC's plug and power alone, because
+    something else (the karaoke MacBook) is plugged into its HDMI2 input."""
+    return safe_state_get(NUC_AUTOMATION) != "off"
+
+
 def _wake_batocera():
     """Start the Batocera NUC: make sure its plug is on (HA never turns it off, but a
     hand might), then send Wake-on-LAN. Harmless when it is already running."""
@@ -836,7 +845,7 @@ def _teardown_conflicting_sources(target_mode: str):
 
     # 2. If transitioning away from game, initiate Batocera safe shutdown if active
     if target_mode != "game":
-        if is_batocera_on():
+        if is_batocera_on() and _nuc_automation_on():
             shutdown_batocera()
 
     # 3. If transitioning away from sports, return to home launcher to release HDHomeRun tuner lock
@@ -1067,15 +1076,18 @@ def play_movie(open_stremio=True):
 def play_game():
     """Batocera game mode: Batocera and the receiver on, projector on, receiver on HDMI2
     with Surround Decoder. Keeps the receiver on HDMI2 for 30 s in case CEC pulls it
-    back."""
+    back. With the Theater NUC Automation switch off, the NUC stays as it is and the sound
+    is Straight, for the karaoke MacBook on HDMI2."""
     _begin_session("game")
 
-    _wake_batocera()
+    nuc_connected = _nuc_automation_on()
+    if nuc_connected:
+        _wake_batocera()
     media_player.turn_on(entity_id=RECEIVER)
     task.sleep(2.0)
     _wake_projector()
     media_player.select_source(entity_id=RECEIVER, source="HDMI2")
-    set_receiver_sound_mode("Surround Decoder")
+    set_receiver_sound_mode("Surround Decoder" if nuc_connected else "Straight")
 
     safe_service(rest_command.yamaha_set_center_trim, level=0.0)
 
@@ -1105,7 +1117,12 @@ def _hold_receiver_on_hdmi2(session):
 def play_pc_game(app="moonlight", target="batocera"):
     """PC game mode: turn the gaming PC on, then play it through Moonlight on Batocera
     (receiver HDMI2; target="batocera", the default, or "auto" when Batocera is already on),
-    or on the Onn (HDMI1) for any other target. Surround Decoder sound."""
+    or on the Onn (HDMI1) for any other target. Surround Decoder sound. The Batocera route
+    does nothing while the Theater NUC Automation switch is off."""
+    target_clean = str(target).lower().strip()
+    if target_clean == "batocera" and not _nuc_automation_on():
+        log.info("[Theater Game] Theater NUC Automation is off: PC streaming on the NUC not started")
+        return
     _begin_session("game")
 
     switch.turn_on(entity_id=PC_SWITCH)
@@ -1113,9 +1130,10 @@ def play_pc_game(app="moonlight", target="batocera"):
     task.sleep(2.0)
     _wake_projector()
 
-    target_clean = str(target).lower().strip()
     # Route to Batocera (HDMI2) if explicitly targeted or if Batocera is already on
-    if target_clean == "batocera" or (target_clean == "auto" and is_batocera_on()):
+    if target_clean == "batocera" or (
+        target_clean == "auto" and is_batocera_on() and _nuc_automation_on()
+    ):
         _wake_batocera()
         media_player.select_source(entity_id=RECEIVER, source="HDMI2")
         # Moonlight client on Batocera: Surround Decoder handles stereo (matrixed) or native 5.1

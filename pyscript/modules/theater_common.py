@@ -121,6 +121,7 @@ def safe_state_get(entity_id, default=None):
 
 # The Batocera NUC draws about 0.03A off and 0.1A or more running. Its relay stays on.
 BATOCERA_ON_AMPS = 0.05
+NUC_AUTOMATION = "input_boolean.theater_nuc_automation"  # off: leave the NUC alone
 
 
 def batocera_theater_state():

@@ -7,6 +7,13 @@ media_player:
     host: 192.168.1.250
     name: Theater Receiver
 
+input_boolean:
+  # Off: nothing automatic touches the theater NUC (its plug, wake-up and shutdown), and
+  # game mode plays HDMI2 in Straight. For the karaoke MacBook on the NUC's HDMI cable.
+  theater_nuc_automation:
+    name: Theater NUC Automation
+    icon: mdi:gamepad-variant
+
 input_select:
   basement_theater_mode:
     name: Basement Theater Mode
