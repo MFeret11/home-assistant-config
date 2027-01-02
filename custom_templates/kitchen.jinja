@@ -180,10 +180,13 @@
 
 <table>
 <tr>{% for d in daily %}<td>{{ 'Today' if loop.first and d.day == now().strftime('%a') else d.day }}</td>{% endfor %}</tr>
-{#- Today's icon is the sky right now, like the headline (NWS names a whole
-    day after its first part, e.g. "fog" for a foggy morning), unless rain
-    worth showing is still coming. -#}
-<tr>{% for d in daily %}{% set is_today = loop.first and d.day == now().strftime('%a') %}<td>{{ wx_icon(cond, now_pop, night) if is_today and d.rain < 30 else wx_icon(d.cond, d.rain) }}</td>{% endfor %}</tr>
+{#- Today's icon comes from the hours still ahead, not the day's own forecast:
+    NWS names a whole day after its first part, e.g. "fog" for a foggy morning.
+    It's the wettest hour left when rain or snow is worth showing, otherwise
+    the sky right now, like the headline. -#}
+{%- set wettest = hourly | selectattr('hour', '>=', now().hour) | selectattr('rain', '>=', 30) | sort(attribute='rain', reverse=true) | first | default(none) -%}
+{%- set today_icon = wx_icon(wettest.cond, wettest.rain) if wettest else wx_icon(cond, now_pop, night) -%}
+<tr>{% for d in daily %}{% set is_today = loop.first and d.day == now().strftime('%a') %}<td>{{ today_icon if is_today else wx_icon(d.cond, d.rain) }}</td>{% endfor %}</tr>
 <tr>{% for d in daily %}{% set is_today = loop.first and d.day == now().strftime('%a') %}<td><b>{{ [d.hi, now_temp] | max if is_today and d.hi is number and now_temp is not none else d.hi }}°</b>{% if d.lo is not none %}<br><small>{{ d.lo }}°</small>{% endif %}</td>{% endfor %}</tr>
 </table>
 {% endif %}
@@ -222,7 +225,7 @@
   {%- set today_shown = first.events[:AGENDA_DAY_MAX] -%}
   {%- set map_up = is_state('binary_sensor.partner_away', 'on') or is_state('binary_sensor.me_away', 'on') -%}
   {%- set max_events = AGENDA_MAX_EVENTS_WITH_MAP if map_up else AGENDA_MAX_EVENTS -%}
-  {%- set ns = namespace(left=max_events - today_shown | length, this_week='', next_week='', busy=[]) -%}
+  {%- set ns = namespace(left=max_events - today_shown | length, this_week='', next_week='') -%}
   {%- for d in days if d.date > today | string -%}
     {%- set date = strptime(d.date, '%Y-%m-%d').date() -%}
     {%- set shown = d.events[:[AGENDA_DAY_MAX, ns.left] | min] -%}
@@ -231,12 +234,14 @@
       {%- set row = _agenda_row(date.strftime('%a'), date, shown, d.events | length - shown | length) -%}
       {%- if date < week_end %}{% set ns.this_week = ns.this_week ~ row %}{% else %}{% set ns.next_week = ns.next_week ~ row %}{% endif -%}
     {%- endif -%}
-    {%- if date < week_end %}{% set ns.busy = ns.busy + [d.date] %}{% endif -%}
   {%- endfor -%}
+  {#- A day is free when no event covers it, including ones that started earlier. -#}
+  {%- set all_events = days | map(attribute='events') | sum(start=[]) | selectattr('last', 'defined') | list -%}
   {%- set free = namespace(days=[]) -%}
   {%- for i in range(1, 7) -%}
     {%- set date = today + timedelta(days=i) -%}
-    {%- if date | string not in ns.busy %}{% set free.days = free.days + [date.strftime('%a')] %}{% endif -%}
+    {%- set covering = all_events | selectattr('date', 'le', date | string) | selectattr('last', 'ge', date | string) | list -%}
+    {%- if not covering %}{% set free.days = free.days + [date.strftime('%a')] %}{% endif -%}
   {%- endfor -%}
 <h4>This week</h4><table>{{ _agenda_row('Today', today, today_shown, first.events | length - today_shown | length) }}</table>
   {%- if ns.this_week %}<table>{{ ns.this_week }}</table>{% endif -%}
@@ -315,6 +320,6 @@
   {%- set overdue = a.get('overdue', 0) or 0 -%}
   {%- set today = a.get('due_today', 0) or 0 -%}
   {%- if overdue or today -%}
-🧹 **{{ [overdue ~ ' overdue' if overdue else '', today ~ ' due today' if today else ''] | select | join(' · ') }}** · next: {{ a.get('next_task_name', '—') }}
+<ha-icon icon="mdi:broom"></ha-icon> **{{ [overdue ~ ' overdue' if overdue else '', today ~ ' due today' if today else ''] | select | join(' · ') }}** · next: {{ a.get('next_task_name', '—') }}
   {%- endif -%}
 {%- endmacro -%}

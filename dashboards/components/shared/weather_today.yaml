@@ -38,8 +38,9 @@ card_mod:
       h3:has(ha-icon) {
         font-size: 30px !important; font-weight: 600; color: var(--house-text);
         line-height: 1.15; margin: 4px 0 10px 0 !important;
+        display: flex; align-items: center; gap: 12px;
       }
-      h3 ha-icon { --mdc-icon-size: 32px; vertical-align: -5px; margin-right: 8px; color: var(--house-accent); }
+      h3 ha-icon { --mdc-icon-size: 32px; flex: none; color: var(--house-accent); }
       p { margin: 6px 0 !important; }
       /* Rain on the way: a tinted banner. */
       p:has(> ha-icon[icon="mdi:weather-pouring"]), p:has(> ha-icon[icon="mdi:weather-partly-rainy"]) {
@@ -48,8 +49,9 @@ card_mod:
         font-weight: 500;
         border-radius: 14px;
         padding: 10px 14px;
+        display: flex; align-items: center; gap: 10px;
       }
-      p ha-icon { --mdc-icon-size: 24px; vertical-align: -4px; margin-right: 6px; }
+      p ha-icon { --mdc-icon-size: 24px; flex: none; }
       /* The day's hours: label, icon, temperature, rain chance. */
       table { width: 100%; table-layout: fixed; border-collapse: collapse; margin: 12px 0 0 0; }
       td { text-align: center; border: none !important; padding: 2px 0 !important; font-size: 18px; }

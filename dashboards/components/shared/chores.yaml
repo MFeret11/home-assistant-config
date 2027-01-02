@@ -24,8 +24,14 @@ grid_options:
   columns: full
   rows: auto
 card_mod:
-  style: |
+  style:
+    .: |
       ha-card {
-        padding: 12px 20px;
+        /* No vertical padding: the text already has its own, and the day page
+           allows 60px for this card (away_map_height() in kitchen.jinja). */
+        padding: 0 20px;
         font-size: 20px;
       }
+    # Same icon look as the clothing and rain lines (weather_full.yaml).
+    ha-markdown $: |
+      ha-icon { --mdc-icon-size: 24px; vertical-align: 1px; margin-right: 4px; opacity: 0.85; }

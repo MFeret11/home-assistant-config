@@ -6,8 +6,8 @@
   h4 { margin: 10px 2px 6px !important; font-size: 13px !important; font-weight: 500; letter-spacing: 0.09em; text-transform: uppercase; color: #8d8f94; }
   table { width: 100%; border-collapse: separate; border-spacing: 0; margin: 0 !important; }
   th, td { border: none !important; border-top: 1px solid rgba(255, 255, 255, 0.06) !important; padding: 9px 0 !important; vertical-align: top; text-align: left; }
-  /* Date column: weekday over the day number. */
-  th { width: 58px; padding-right: 14px !important; text-align: center !important; font-size: 32px; font-weight: 400; line-height: 1; font-variant-numeric: tabular-nums; }
+  /* Date column: weekday over the day number, wide enough to keep "Today" off the band's edge. */
+  th { width: 68px; padding-right: 14px !important; text-align: center !important; font-size: 32px; font-weight: 400; line-height: 1; font-variant-numeric: tabular-nums; }
   th small { display: block; margin-bottom: 4px; font-size: 13px; font-weight: 500; letter-spacing: 0.09em; text-transform: uppercase; color: #8d8f94; }
   /* Today is the first table: a soft blue band, like the weather chips. */
   table:first-of-type th, table:first-of-type td { border-top: none !important; background: rgba(120, 190, 255, 0.14); padding: 8px 0 !important; vertical-align: middle; }

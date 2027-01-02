@@ -269,43 +269,69 @@ template:
       # started earlier). An all-day event shows once, on its first day from
       # today on, and says "Until <day>" when it runs longer. The same title at
       # the same start on two calendars shows once. All-day events come first.
+      # A trip entered as one event per day (same title and calendar, each
+      # starting within join_gap of the last one's end) is joined into one row,
+      # "3:00 PM – Sun 11:00 AM". 'last' is the last day an event covers; one
+      # that ends before 6 AM (late_night) doesn't count as covering that day.
       - variables:
           agenda: >-
             {% set who = {'calendar.matt': 'matt', 'calendar.partner': 'partner',
                           'calendar.family': 'family', 'calendar.birthdays': 'birthday',
                           'calendar.holidays_in_united_states': 'holiday'} %}
+            {% set join_gap = timedelta(minutes=10) %}
+            {% set late_night = timedelta(hours=6) %}
             {% set today = now().date() %}
-            {% set ns = namespace(evs=[], seen=[]) %}
+            {% set ns = namespace(raw=[], seen=[], joined=[], evs=[]) %}
             {% for k, v in fortnight.items() %}
               {% for e in v.events if (e.summary ~ e.start) not in ns.seen %}
                 {% set ns.seen = ns.seen + [e.summary ~ e.start] %}
-                {% if 'T' not in e.start %}
-                  {% set start = strptime(e.start[:10], '%Y-%m-%d').date() %}
-                  {% set last = strptime(e.end[:10], '%Y-%m-%d').date() - timedelta(days=1) %}
-                  {% set day = [start, today] | max %}
-                  {% set time = 'All day' if last <= day else 'Until ' ~ last.strftime('%a %-d') %}
-                  {% set sort = '00:00' %}
-                {% else %}
-                  {% set s = as_datetime(e.start) | as_local %}
-                  {% set en = as_datetime(e.end) | as_local %}
-                  {% set day = [s.date(), today] | max %}
-                  {% if s.date() < today %}
-                    {% set time = 'Until ' ~ en.strftime(('' if en.date() == today else '%a ') ~ '%-I:%M %p') %}
-                  {% elif en.date() != s.date() or en == s %}
-                    {% set time = s.strftime('%-I:%M %p') %}
-                  {% elif s.strftime('%p') == en.strftime('%p') %}
-                    {% set time = s.strftime('%-I:%M') ~ ' – ' ~ en.strftime('%-I:%M %p') %}
-                  {% else %}
-                    {% set time = s.strftime('%-I:%M %p') ~ ' – ' ~ en.strftime('%-I:%M %p') %}
-                  {% endif %}
-                  {% set sort = s.strftime('%H:%M') if s.date() >= today else '00:01' %}
-                {% endif %}
-                {% set ns.evs = ns.evs + [{
-                  'date': day | string, 'sort': sort, 'time': time,
-                  'end': '' if 'T' not in e.start else e.end,
-                  'title': e.summary | truncate(48, true, '…', 0),
-                  'who': who.get(k, '') }] %}
+                {% set all_day = 'T' not in e.start %}
+                {% set ns.raw = ns.raw + [{
+                  'title': e.summary, 'who': who.get(k, ''),
+                  'start': as_datetime(e.start) | as_local if not all_day else as_local(strptime(e.start[:10], '%Y-%m-%d')),
+                  'end': as_datetime(e.end) | as_local if not all_day else as_local(strptime(e.end[:10], '%Y-%m-%d')),
+                  'starts_all_day': all_day, 'ends_all_day': all_day, 'pieces': 1}] %}
               {% endfor %}
+            {% endfor %}
+            {% for e in ns.raw | sort(attribute='start') %}
+              {% set m = namespace(out=[], found=false) %}
+              {% for p in ns.joined %}
+                {% if not m.found and p.title == e.title and p.who == e.who
+                      and p.start.date() < e.start.date()
+                      and timedelta(0) <= e.start - p.end <= join_gap %}
+                  {% set m.found = true %}
+                  {% set m.out = m.out + [dict(p, end=e.end, ends_all_day=e.ends_all_day, pieces=p.pieces + 1)] %}
+                {% else %}
+                  {% set m.out = m.out + [p] %}
+                {% endif %}
+              {% endfor %}
+              {% set ns.joined = m.out if m.found else m.out + [e] %}
+            {% endfor %}
+            {% for e in ns.joined %}
+              {% set s = e.start %}
+              {% set en = e.end %}
+              {% set day = [s.date(), today] | max %}
+              {% set last = [(en - (timedelta(seconds=1) if e.ends_all_day else late_night)).date(), day] | max %}
+              {% set end_text = last.strftime('%a %-d') if e.ends_all_day
+                                else en.strftime(('' if en.date() == day else '%a ') ~ '%-I:%M %p') %}
+              {% if e.starts_all_day or s.date() < today %}
+                {% set time = 'All day' if e.ends_all_day and last <= day else 'Until ' ~ end_text %}
+              {% elif e.pieces > 1 %}
+                {% set time = s.strftime('%-I:%M %p') ~ ' – ' ~ end_text %}
+              {% elif en.date() != s.date() or en == s %}
+                {% set time = s.strftime('%-I:%M %p') %}
+              {% elif s.strftime('%p') == en.strftime('%p') %}
+                {% set time = s.strftime('%-I:%M') ~ ' – ' ~ en.strftime('%-I:%M %p') %}
+              {% else %}
+                {% set time = s.strftime('%-I:%M %p') ~ ' – ' ~ en.strftime('%-I:%M %p') %}
+              {% endif %}
+              {% set ns.evs = ns.evs + [{
+                'date': day | string, 'last': last | string,
+                'sort': '00:00' if e.starts_all_day else s.strftime('%H:%M') if s.date() >= today else '00:01',
+                'time': time,
+                'end': '' if e.ends_all_day else en.isoformat(),
+                'title': e.title | truncate(48, true, '…', 0),
+                'who': e.who }] %}
             {% endfor %}
             {% set evs = ns.evs | sort(attribute='sort') | sort(attribute='date') | list %}
             {% set dates = [today | string] + (evs | map(attribute='date') | reject('eq', today | string) | unique | list) %}
@@ -323,7 +349,7 @@ template:
           events: "{{ days[0] }}"
           # [{'title', 'days', 'day', 'who'}], soonest first; see "Countdowns" above.
           countdowns: "{{ countdowns }}"
-          # [{'date', 'events': [{'date', 'sort', 'time', 'title', 'who'}]}]; see "Agenda" above.
+          # [{'date', 'events': [{'date', 'last', 'sort', 'time', 'end', 'title', 'who'}]}]; see "Agenda" above.
           agenda: "{{ agenda }}"
           # Fridays only: [{'day': 'Saturday', 'events': [...]}, {'day': 'Sunday', ...}].
           weekend: >-
