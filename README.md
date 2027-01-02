@@ -6,6 +6,8 @@ The live Home Assistant config for my house, running on a Raspberry Pi 4. Most o
 
 This repo is the production config. It is mounted straight into the Home Assistant container, so a commit here is a deploy.
 
+It also runs the kitchen tablet, which shows train times from [Good Morning Dashboard](https://github.com/MFeret11/Good_Morning_Dashboard) and plays the day's forecast with [WeatherTunes](https://github.com/MFeret11/WeatherTunes). [One house, one day](https://mferet.com/house.html) follows all three through a weekday.
+
 ## What it does
 
 - **Theater mode resolver.** Works out what is on screen from the streaming box's foreground app (HDMI 1) and the retro-gaming PC's state (HDMI 2), then sets the Yamaha receiver's input and DSP program to match.
